@@ -8,12 +8,18 @@
 import SwiftUI
 
 struct RelatorioView: View {
+    
+    @Environment(\.dismiss) private var dismiss
 
     let nome: String
     let lancamentos: [LancamentoTemporario]
 
     var onConcluir: (() -> Void)? = nil
     var onVoltar: (() -> Void)? = nil
+    var onExcluir: (() -> Bool)? = nil
+
+    @State private var mostrarAlertaExclusao = false
+
 
     private var despesas: [LancamentoTemporario] {
         lancamentos.filter {
@@ -121,6 +127,45 @@ struct RelatorioView: View {
             .padding()
         }
         .navigationTitle("Relatório")
+        
+        .toolbar {
+            if onExcluir != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(role: .destructive) {
+                            mostrarAlertaExclusao = true
+                        } label: {
+                            Label(
+                                "Excluir relatório",
+                                systemImage: "trash"
+                            )
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
+                    .accessibilityLabel("Opções do relatório")
+                }
+            }
+        }
+        .alert(
+            "Excluir relatório?",
+            isPresented: $mostrarAlertaExclusao
+        ) {
+            Button("Cancelar", role: .cancel) {}
+
+            Button("Excluir", role: .destructive) {
+                if onExcluir?() == true {
+                    dismiss()
+                }
+            }
+        } message: {
+            Text("""
+            O relatório e todos os seus lançamentos \
+            serão excluídos permanentemente. \
+            Essa ação não poderá ser desfeita.
+            """)
+        }
+
     }
 
     private func valorLiquido(

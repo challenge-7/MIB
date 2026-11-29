@@ -9,7 +9,6 @@ import Foundation
 import PDFKit
 
 enum ErroLeituraPDF: LocalizedError {
-
     case documentoInvalido
     case textoNaoEncontrado
 
@@ -26,10 +25,11 @@ enum ErroLeituraPDF: LocalizedError {
 
 struct LeitorPDFService {
 
+    // MARK: - Extração de texto
+
     func extrairTexto(de url: URL) throws -> String {
 
-        let acessoAutorizado =
-            url.startAccessingSecurityScopedResource()
+        let acessoAutorizado = url.startAccessingSecurityScopedResource()
 
         defer {
             if acessoAutorizado {
@@ -44,75 +44,97 @@ struct LeitorPDFService {
         let texto = selecionarPaginasRelevantes(
             documento: documento
         )
-        
-        
-        let textoOriginal = documento.string ?? ""
-
-        print("===== DIAGNÓSTICO PDF =====")
-        print("Páginas totais: \(documento.pageCount)")
-        print("Caracteres originais: \(textoOriginal.count)")
-        print("Caracteres filtrados: \(texto.count)")
-
-        if !textoOriginal.isEmpty {
-            let reducao = (
-                1 - Double(texto.count) / Double(textoOriginal.count)
-            ) * 100
-
-            print(
-                "Redução do texto: \(reducao.formatted(.number.precision(.fractionLength(1))))%"
-            )
-        }
-
 
         guard !texto.trimmingCharacters(
             in: .whitespacesAndNewlines
         ).isEmpty else {
-
             throw ErroLeituraPDF.textoNaoEncontrado
         }
 
         return texto
     }
-}
 
-private func selecionarPaginasRelevantes(
-    documento: PDFDocument
-) -> String {
+    // MARK: - Extração de fragmentos digitais
 
-    let indicadores = [
-        "TRANSAÇÕES",
-        "TRANSACOES",
-        "LANÇAMENTOS",
-        "LANCAMENTOS",
-        "SUAS COMPRAS",
-        "DESPESAS",
-        "DETALHAMENTO DE COMPRAS"
-    ]
+    func extrairFragmentosDigitais(
+        de url: URL,
+        indicePagina: Int
+    ) throws -> [FragmentoTexto] {
 
-    var paginasRelevantes: [String] = []
+        let acessoAutorizado = url.startAccessingSecurityScopedResource()
 
-    for indice in 0..<documento.pageCount {
-
-        guard let pagina = documento.page(at: indice),
-              let texto = pagina.string else {
-            continue
+        defer {
+            if acessoAutorizado {
+                url.stopAccessingSecurityScopedResource()
+            }
         }
 
-        let textoMaiusculo = texto.uppercased()
-
-        let contemTransacoes = indicadores.contains {
-            textoMaiusculo.contains($0)
+        guard let documento = PDFDocument(url: url),
+              let pagina = documento.page(at: indicePagina) else {
+            throw ErroLeituraPDF.documentoInvalido
         }
 
-        if contemTransacoes {
-            paginasRelevantes.append(texto)
+        let area = pagina.bounds(for: .mediaBox)
+
+        guard let selecao = pagina.selection(for: area) else {
+            return []
+        }
+
+        return selecao.selectionsByLine().compactMap { linha in
+
+            guard let texto = linha.string?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+                  !texto.isEmpty else {
+                return nil
+            }
+
+            return FragmentoTexto(
+                texto: texto,
+                caixa: linha.bounds(for: pagina)
+            )
         }
     }
 
-    guard !paginasRelevantes.isEmpty else {
-        return documento.string ?? ""
+    // MARK: - Seleção de páginas relevantes
+
+    private func selecionarPaginasRelevantes(
+        documento: PDFDocument
+    ) -> String {
+
+        let indicadores = [
+            "TRANSAÇÕES",
+            "TRANSACOES",
+            "LANÇAMENTOS",
+            "LANCAMENTOS",
+            "SUAS COMPRAS",
+            "DESPESAS",
+            "DETALHAMENTO DE COMPRAS"
+        ]
+
+        var paginasRelevantes: [String] = []
+
+        for indice in 0..<documento.pageCount {
+
+            guard let pagina = documento.page(at: indice),
+                  let texto = pagina.string else {
+                continue
+            }
+
+            let textoMaiusculo = texto.uppercased()
+
+            let contemTransacoes = indicadores.contains {
+                textoMaiusculo.contains($0)
+            }
+
+            if contemTransacoes {
+                paginasRelevantes.append(texto)
+            }
+        }
+
+        guard !paginasRelevantes.isEmpty else {
+            return documento.string ?? ""
+        }
+
+        return paginasRelevantes.joined(separator: "\n")
     }
-
-    return paginasRelevantes.joined(separator: "\n")
 }
-

@@ -1,4 +1,3 @@
-
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
@@ -8,24 +7,24 @@ struct ContentView: View {
     @Environment(\.modelContext)
     private var contexto
 
-    @Query(
-        sort: \Relatorio.dataCriacao,
-        order: .reverse
-    )
+    @Query(sort: \Relatorio.dataCriacao, order: .reverse)
     private var relatoriosSalvos: [Relatorio]
 
-    @StateObject
-    private var viewModel = ImportacaoViewModel()
+    @StateObject private var viewModel = ImportacaoViewModel()
+    @StateObject private var relatorioViewModel = RelatorioViewModel()
 
     @State private var mostrarArquivos = false
     @State private var mostrarDescarte = false
     @State private var erroSalvamento: String?
 
+    private var mensagemErroAtual: String? {
+        erroSalvamento ?? relatorioViewModel.mensagemErro
+    }
+
     var body: some View {
         NavigationStack {
             Group {
                 switch viewModel.etapa {
-
                 case .importacao:
                     telaImportacao
 
@@ -38,11 +37,9 @@ struct ContentView: View {
                             nome: temporario.nome,
                             lancamentos: temporario.lancamentos,
                             onConcluir: {
-                                concluirRelatorio()
+                                viewModel.salvarRelatorio(contexto: contexto)
                             },
-                            onVoltar: {
-                                viewModel.voltarParaRevisao()
-                            }
+                            onVoltar: { viewModel.voltarParaRevisao() }
                         )
                     }
                 }
@@ -63,15 +60,21 @@ struct ContentView: View {
             .alert(
                 "Erro",
                 isPresented: Binding(
-                    get: { erroSalvamento != nil },
-                    set: { if !$0 { erroSalvamento = nil } }
+                    get: { mensagemErroAtual != nil },
+                    set: {
+                        if !$0 {
+                            erroSalvamento = nil
+                            relatorioViewModel.mensagemErro = nil
+                        }
+                    }
                 )
             ) {
                 Button("OK", role: .cancel) {
                     erroSalvamento = nil
+                    relatorioViewModel.mensagemErro = nil
                 }
             } message: {
-                Text(erroSalvamento ?? "")
+                Text(mensagemErroAtual ?? "")
             }
             .toolbar {
                 if viewModel.etapa != .importacao {
@@ -124,7 +127,6 @@ struct ContentView: View {
                     .font(.subheadline)
                 }
 
-
                 if !viewModel.faturas.isEmpty {
                     Button {
                         Task {
@@ -173,8 +175,13 @@ struct ContentView: View {
                                         valorCentavos: $0.valorCentavos,
                                         tipo: $0.tipo,
                                         categoria: $0.categoria,
-                                        nomeArquivoOrigem:
-                                            $0.nomeArquivoOrigem
+                                        nomeArquivoOrigem: $0.nomeArquivoOrigem
+                                    )
+                                },
+                                onExcluir: {
+                                    relatorioViewModel.excluir(
+                                        relatorio,
+                                        contexto: contexto
                                     )
                                 }
                             )
@@ -201,16 +208,6 @@ struct ContentView: View {
                 }
             }
             .padding()
-        }
-    }
-
-    private func concluirRelatorio() {
-        do {
-            try viewModel.concluirRelatorio(
-                contexto: contexto
-            )
-        } catch {
-            erroSalvamento = error.localizedDescription
         }
     }
 }

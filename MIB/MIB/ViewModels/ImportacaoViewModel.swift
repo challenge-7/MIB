@@ -1,3 +1,4 @@
+
 //
 //  ImportacaoViewModel.swift
 //  MIB
@@ -26,26 +27,55 @@ final class ImportacaoViewModel: ObservableObject {
     @Published private(set) var mensagem = "Selecione suas faturas."
     @Published private(set) var progresso = 0.0
 
+    @Published var erroSalvamento: String?
+
     private let leitorPDF = LeitorPDFService()
     private let interpretador = InterpretadorFaturaService()
+    private let relatorioRepository = RelatorioRepository()
 
+    private var processamentos: [ResultadoProcessamentoFatura] = []
 
     func importarPDFs(_ urls: [URL]) {
-
         guard !processando else { return }
 
         var novasFaturas: [FaturaImportada] = []
+        var novosProcessamentos: [ResultadoProcessamentoFatura] = []
 
         do {
             for url in urls {
                 let texto = try leitorPDF.extrairTexto(de: url)
 
+                let processamento = try ProcessadorFaturaService()
+                    .processar(url: url)
+                
+                
+                print("===== DIAGNÓSTICO DA FATURA =====")
+                print("Arquivo: \(url.lastPathComponent)")
+                print("Total declarado: \(String(describing: processamento.totalDeclarado))")
+                print("Total calculado: \(processamento.totalCalculado)")
+                print("Conciliada: \(processamento.conciliada)")
+                print("Lançamentos encontrados: \(processamento.candidatosAtuais.count)")
+
+                for candidato in processamento.candidatosAtuais {
+                    print("""
+                    Data: \(candidato.data)
+                    Descrição: \(candidato.descricao)
+                    Valor: \(candidato.valor)
+                    -------------------------
+                    """)
+                }
+
+                print("===== FIM DO DIAGNÓSTICO =====")
+
+                
                 novasFaturas.append(
                     FaturaImportada(
                         nomeArquivo: url.lastPathComponent,
                         textoExtraido: texto
                     )
                 )
+
+                novosProcessamentos.append(processamento)
             }
 
             guard !novasFaturas.isEmpty else {
@@ -54,11 +84,20 @@ final class ImportacaoViewModel: ObservableObject {
             }
 
             faturas = novasFaturas
+            processamentos = novosProcessamentos
+
             relatorioTemporario = nil
             progresso = 0
             etapa = .importacao
 
-            mensagem = "\(faturas.count) fatura(s) importada(s)."
+            let conciliadas = processamentos.filter {
+                $0.conciliada
+            }.count
+
+            mensagem = """
+            \(faturas.count) fatura(s) importada(s).
+            \(conciliadas) de \(faturas.count) conciliada(s).
+            """
 
         } catch {
             mensagem = "Erro na importação: \(error.localizedDescription)"
@@ -66,11 +105,11 @@ final class ImportacaoViewModel: ObservableObject {
     }
 
     func analisarFaturas() async {
-
         guard !processando else { return }
 
-        guard !faturas.isEmpty else {
-            mensagem = "Selecione pelo menos uma fatura."
+        guard !faturas.isEmpty,
+              faturas.count == processamentos.count else {
+            mensagem = "Selecione pelo menos uma fatura válida."
             return
         }
 
@@ -85,292 +124,73 @@ final class ImportacaoViewModel: ObservableObject {
 
         do {
             for (indice, fatura) in faturas.enumerated() {
+                let processamento = processamentos[indice]
 
                 mensagem = """
                 Analisando \(indice + 1) de \(faturas.count):
                 \(fatura.nomeArquivo)
                 """
 
-                
-                let inicio = Date()
+                guard processamento.conciliada else {
+                    throw ErroRelatorio.faturaNaoConciliada(
+                        fatura.nomeArquivo
+                    )
+                }
 
-                print("⏱️ Iniciando interpretação: \(fatura.nomeArquivo)")
+                let movimentacoes = processamento.movimentacoes
 
-                
-                let divisor = DivisorFaturaService()
+                let compras = movimentacoes
+                    .filter { $0.tipo == .compra }
+                    .map(\.candidato)
 
-                let blocos = divisor.dividirTexto(
-                    fatura.textoExtraido
+                let categorias = try await interpretador.categorizar(
+                    compras
                 )
 
-                print("===== TESTE DE DIVISÃO =====")
-                print("Fatura: \(fatura.nomeArquivo)")
-                print("Quantidade de blocos: \(blocos.count)")
-
-                for (indice, bloco) in blocos.enumerated() {
-                    print("""
-                    ----- BLOCO \(indice + 1) -----
-                    Caracteres: \(bloco.count)
-                    \(bloco)
-                    """)
-                }
-                
-                let linhas = fatura.textoExtraido.components(
-                    separatedBy: .newlines
-                )
-
-                let linhasComData = linhas.filter { linha in
-
-                    let texto = linha.trimmingCharacters(
-                        in: .whitespacesAndNewlines
-                    )
-
-                    return texto.range(
-                        of: #"^\d{2}/\d{2}(?:/\d{4})?\s+"#,
-                        options: .regularExpression
-                    ) != nil
+                guard categorias.count == compras.count else {
+                    throw ErroInterpretacao.respostaInvalida
                 }
 
-                print("===== IDENTIFICAÇÃO DE TRANSAÇÕES =====")
-                print("Linhas iniciadas por data: \(linhasComData.count)")
+                var indiceCategoria = 0
 
-                
-                var textoParaAgrupar = fatura.textoExtraido
+                for movimentacao in movimentacoes {
+                    let candidato = movimentacao.candidato
 
-                if let intervalo = textoParaAgrupar.range(
-                    of: "Compras parceladas - próximas faturas",
-                    options: [.caseInsensitive, .diacriticInsensitive]
-                ) {
-                    textoParaAgrupar = String(
-                        textoParaAgrupar[..<intervalo.lowerBound]
-                    )
-                }
+                    let tipo: String
+                    let categoria: String
 
-                let grupos = divisor.agruparLinhasPorTransacao(
-                    textoParaAgrupar
-                )
+                    switch movimentacao.tipo {
 
-                print("Grupos após remover parcelas futuras: \(grupos.count)")
+                    case .compra:
+                        tipo = "compra"
+                        categoria = categorias[indiceCategoria]
+                        indiceCategoria += 1
 
+                    case .estorno:
+                        tipo = "estorno"
+                        categoria = "Estornos"
 
-                print("===== AGRUPAMENTO =====")
-                print("Grupos encontrados: \(grupos.count)")
+                    case .encargo:
+                        tipo = "encargo"
+                        categoria = "Outros"
 
-                for (indice, grupo) in grupos.enumerated() {
-
-                    let linhas = grupo.components(
-                        separatedBy: .newlines
-                    )
-
-                    if linhas.count != 2 {
-
-                        print("===== GRUPO \(indice + 1) =====")
-                        print("Quantidade de linhas: \(linhas.count)")
-                        print(grupo)
-                    }
-                }
-
-               
-                let gruposParaAnalise = grupos.filter { grupo in
-
-                    let texto = grupo.folding(
-                        options: [.caseInsensitive, .diacriticInsensitive],
-                        locale: Locale(identifier: "pt_BR")
-                    )
-
-                    return !texto.contains("pagamento via conta")
-                }
-
-                let lotes = divisor.criarLotes(
-                    grupos: gruposParaAnalise
-                )
-
-                
-                print("===== CONFERÊNCIA DOS LOTES =====")
-
-                var totalGrupos = 0
-
-                for (indice, lote) in lotes.enumerated() {
-
-                    let quantidadeGrupos = lote.components(
-                        separatedBy: "\n\n"
-                    ).count
-
-                    totalGrupos += quantidadeGrupos
-
-                    print(
-                        "Lote \(indice + 1): " +
-                        "\(quantidadeGrupos) grupos enviados"
-                    )
-                }
-
-                print("Total de grupos enviados: \(totalGrupos)")
-
-                
-                print("===== VALIDAÇÃO DOS LOTES =====")
-                print("Grupos originais: \(grupos.count)")
-                print("Grupos para análise: \(gruposParaAnalise.count)")
-                print("Lotes: \(lotes.count)")
-
-
-                print("===== LOTES PARA A IA =====")
-                print("Quantidade de lotes: \(lotes.count)")
-
-                for (indice, lote) in lotes.enumerated() {
-                    print(
-                        "Lote \(indice + 1): \(lote.count) caracteres"
-                    )
-                }
-                
-                let linhasOriginais = fatura.textoExtraido.components(
-                    separatedBy: .newlines
-                )
-
-                for (indice, linha) in linhasOriginais.enumerated() {
-
-                    if linha.localizedCaseInsensitiveContains("Repasse de IOF") {
-
-                        print("===== DIAGNÓSTICO IOF =====")
-
-                        let inicio = max(0, indice - 1)
-                        let fim = min(linhasOriginais.count, indice + 5)
-
-                        for posicao in inicio..<fim {
-                            print("[\(posicao)] \(linhasOriginais[posicao])")
-                        }
-                    }
-                }
-
-                let iofInternacional = divisor.extrairIOFInternacional(
-                    fatura.textoExtraido
-                )
-
-                print("===== IOF IDENTIFICADO =====")
-                print("Valor: \(iofInternacional ?? "Não encontrado")")
-                
-                
-
-                print("===== TESTE DE MÚLTIPLOS LOTES =====")
-
-                var todosExtraidos: [LancamentoExtraido] = []
-
-                let inicioTotal = Date()
-
-                for (indice, lote) in lotes.enumerated() {
-
-                    print("Iniciando lote \(indice + 1) de \(lotes.count)")
-                    print("Caracteres: \(lote.count)")
-
-                    let inicioLote = Date()
-
-                    let resultado = try await interpretador.interpretar(
-                        texto: lote
-                    )
-
-                    let tempoLote = Date().timeIntervalSince(inicioLote)
-
-                    print(
-                        "Lote \(indice + 1) concluído em " +
-                        "\(String(format: "%.2f", tempoLote)) segundos"
-                    )
-
-                    print("Lançamentos: \(resultado.count)")
-
-                    todosExtraidos.append(contentsOf: resultado)
-                }
-
-                let tempoTotal = Date().timeIntervalSince(inicioTotal)
-
-                print("===== RESULTADO CONSOLIDADO =====")
-                print("Total de lançamentos: \(todosExtraidos.count)")
-                print(
-                    "Tempo total: " +
-                    "\(String(format: "%.2f", tempoTotal)) segundos"
-                )
-
-                let totalCentavos = todosExtraidos.reduce(0) { soma, item in
-
-                    guard let valor = ConversorMonetario.converterParaCentavos(
-                        item.valorOriginal
-                    ) else {
-                        return soma
+                    case .pagamento:
+                        continue
                     }
 
-                    switch item.tipo {
-                    case "compra", "encargo":
-                        return soma + abs(valor)
-                    case "estorno":
-                        return soma - abs(valor)
-                    default:
-                        return soma
-                    }
-                }
+                    let valorAbsoluto = candidato.valor < .zero
+                        ? -candidato.valor
+                        : candidato.valor
 
-                print(
-                    "Total extraído sem IOF complementar: " +
-                    String(format: "R$ %.2f", Double(totalCentavos) / 100)
-                )
-
-                return
-
-
-                return
-
-                
-                return
-                
-                let extraidos = try await interpretador.interpretar(
-                    texto: fatura.textoExtraido
-                )
-
-                let tempo = Date().timeIntervalSince(inicio)
-
-                print("✅ Fatura: \(fatura.nomeArquivo)")
-                print("⏱️ Tempo de interpretação: \(tempo) segundos")
-                print("📄 Lançamentos extraídos: \(extraidos.count)")
-
-                
-                print("Fatura: \(fatura.nomeArquivo)")
-                print("Quantidade extraída: \(extraidos.count)")
-
-                for item in extraidos {
-                    print("""
-                    Data: \(item.data)
-                    Descrição: \(item.descricao)
-                    Valor: \(item.valorOriginal)
-                    Tipo: \(item.tipo)
-                    --------------------
-                    """)
-                }
-                
-                for item in extraidos where item.tipo != "pagamento" {
-
-                    guard let valor = ConversorMonetario
-                        .converterParaCentavos(item.valorOriginal) else {
-
-                        throw ErroRelatorio.valorInvalido(
-                            item.descricao,
-                            item.valorOriginal
-                        )
-                    }
-
-                    guard valor != Int.min else {
-                        throw ErroRelatorio.valorInvalido(
-                            item.descricao,
-                            item.valorOriginal
-                        )
-                    }
-
-                    let tipo = item.tipo
-                    let categoria = tipo == "estorno"
-                        ? "Estornos"
-                        : item.categoria
+                    let valorCentavos = NSDecimalNumber(
+                        decimal: valorAbsoluto * 100
+                    ).intValue
 
                     lancamentos.append(
                         LancamentoTemporario(
-                            data: item.data,
-                            descricao: item.descricao,
-                            valorCentavos: abs(valor),
+                            data: candidato.data,
+                            descricao: candidato.descricao,
+                            valorCentavos: valorCentavos,
                             tipo: tipo,
                             categoria: categoria,
                             nomeArquivoOrigem: fatura.nomeArquivo
@@ -387,7 +207,6 @@ final class ImportacaoViewModel: ObservableObject {
                 return
             }
 
-            
             let dataFormatada = Date.now.formatted(
                 .dateTime.month().year()
             )
@@ -397,12 +216,10 @@ final class ImportacaoViewModel: ObservableObject {
                 lancamentos: lancamentos
             )
 
-
-            mensagem = "Interpretação concluída. Revise os gastos."
+            mensagem = "Análise concluída. Revise os gastos."
             etapa = .revisao
 
         } catch {
-            // Não aproveitamos um resultado incompleto.
             relatorioTemporario = nil
             progresso = 0
             mensagem = "Erro na análise: \(error.localizedDescription)"
@@ -455,6 +272,7 @@ final class ImportacaoViewModel: ObservableObject {
               !relatorioTemporario.nome
                 .trimmingCharacters(in: .whitespaces)
                 .isEmpty else {
+
             mensagem = "Informe um nome para o relatório."
             return
         }
@@ -467,7 +285,6 @@ final class ImportacaoViewModel: ObservableObject {
     }
 
     func concluirRelatorio(contexto: ModelContext) throws {
-
         guard etapa == .previa,
               let temporario = relatorioTemporario else {
             return
@@ -489,41 +306,57 @@ final class ImportacaoViewModel: ObservableObject {
             lancamentos: lancamentos
         )
 
-        contexto.insert(relatorio)
-
-        do {
-            try contexto.save()
-        } catch {
-            contexto.rollback()
-            throw error
-        }
+        try relatorioRepository.salvar(
+            relatorio,
+            contexto: contexto
+        )
 
         // Limpa os dados temporários após salvar.
         faturas = []
+        processamentos = []
         relatorioTemporario = nil
         progresso = 0
         etapa = .importacao
+
         mensagem = "Relatório salvo com sucesso!"
+    }
+
+    func salvarRelatorio(contexto: ModelContext) {
+        erroSalvamento = nil
+
+        do {
+            try concluirRelatorio(contexto: contexto)
+        } catch {
+            erroSalvamento = error.localizedDescription
+        }
     }
 
     func descartar() {
         guard !processando else { return }
 
         faturas = []
+        processamentos = []
         relatorioTemporario = nil
         progresso = 0
         etapa = .importacao
+
         mensagem = "Selecione suas faturas."
     }
 }
 
 enum ErroRelatorio: LocalizedError {
     case valorInvalido(String, String)
+    case faturaNaoConciliada(String)
 
     var errorDescription: String? {
         switch self {
+
         case .valorInvalido(let descricao, let valor):
             return "Valor inválido em \(descricao): \(valor)"
+
+        case .faturaNaoConciliada(let arquivo):
+            return "A fatura \(arquivo) apresenta divergências financeiras e precisa ser revisada."
         }
     }
 }
+
