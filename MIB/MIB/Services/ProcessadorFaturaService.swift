@@ -45,8 +45,8 @@ struct ProcessadorFaturaService {
         var candidatosAtuais: [CandidatoLancamento] = []
         var parcelasFuturas: [CandidatoLancamento] = []
         var encargosSeparados: [MovimentacaoIdentificada] = []
-
         var linhasDaFatura: [LinhaPagina] = []
+
         var totalIOF = Decimal.zero
 
         for pagina in 0..<documento.pageCount {
@@ -61,6 +61,7 @@ struct ProcessadorFaturaService {
                 pagina: pagina
             )
 
+            // Diagnóstico temporário de identificação do total
             for (indice, linha) in linhas.enumerated() {
 
                 let texto = linha.texto.normalizado
@@ -81,10 +82,10 @@ struct ProcessadorFaturaService {
                 }
             }
 
-            
-            // Reúne as linhas de todas as páginas.
+            // Reúne as linhas de todas as páginas
             linhasDaFatura.append(contentsOf: linhas)
 
+            // Identifica os lançamentos atuais
             let lancamentosPagina = SegmentadorLancamentos
                 .identificarLancamentosAtuais(linhas)
 
@@ -92,13 +93,16 @@ struct ProcessadorFaturaService {
                 contentsOf: lancamentosPagina
             )
 
+            // Identifica parcelas futuras
             parcelasFuturas.append(
                 contentsOf: SegmentadorLancamentos
                     .identificarParcelasFuturas(linhas)
             )
 
-            if let iof = SegmentadorLancamentos
+            // Identifica IOF internacional separado
+            if let iof = IdentificadorTotais
                 .identificarIOFInternacional(linhas) {
+
 
                 let iofJaIdentificado = lancamentosPagina.contains { candidato in
                     candidato.valor == iof &&
@@ -126,21 +130,21 @@ struct ProcessadorFaturaService {
             }
         }
 
-        // Identifica o total considerando todas as páginas.
-        let totalDeclarado = SegmentadorLancamentos
+        // Identifica o total considerando todas as páginas
+        let totalDeclarado = IdentificadorTotais
             .identificarTotalDeclarado(linhasDaFatura)
 
-        
-        let totalCalculado = SegmentadorLancamentos.calcularTotal(
+        // Calcula o total dos lançamentos
+        let totalCalculado = ConciliadorFatura.calcularTotal(
             candidatos: candidatosAtuais,
             iofInternacional: totalIOF
         )
 
-
+        // Verifica a conciliação financeira
         let conciliada: Bool
 
         if let totalDeclarado {
-            conciliada = SegmentadorLancamentos.conciliar(
+            conciliada = ConciliadorFatura.conciliar(
                 candidatos: candidatosAtuais,
                 iofInternacional: totalIOF,
                 totalDeclarado: totalDeclarado
@@ -149,10 +153,12 @@ struct ProcessadorFaturaService {
             conciliada = false
         }
 
+        // Classifica as movimentações
         var movimentacoes = candidatosAtuais.map { candidato in
+
             MovimentacaoIdentificada(
                 candidato: candidato,
-                tipo: SegmentadorLancamentos.identificarTipo(
+                tipo: ClassificadorMovimentacoes.identificarTipo(
                     do: candidato
                 )
             )
