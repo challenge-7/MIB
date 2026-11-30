@@ -29,14 +29,37 @@ struct RevisaoView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
 
+                
                 Text("Revisar lançamentos")
                     .font(.title2.bold())
 
-                Text("""
-                Confira as categorias e os tipos de lançamento
-                identificados pela Apple Intelligence.
-                """)
-                .foregroundStyle(.secondary)
+                HStack(alignment: .top, spacing: 12) {
+
+                    Image(systemName: "info.circle.fill")
+                        .foregroundStyle(.blue)
+
+                    VStack(alignment: .leading, spacing: 4) {
+
+                        Text("Revise as categorias")
+                            .font(.subheadline.bold())
+
+                        Text("""
+                        As categorias foram sugeridas com auxílio de \
+                        inteligência artificial e podem conter erros. \
+                        Confira os lançamentos e ajuste as classificações \
+                        antes de salvar seu relatório.
+                        """)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+                .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    Color.blue.opacity(0.08),
+                    in: RoundedRectangle(cornerRadius: 12)
+                )
+                .accessibilityElement(children: .combine)
 
                 if let relatorio = viewModel.relatorioTemporario {
 

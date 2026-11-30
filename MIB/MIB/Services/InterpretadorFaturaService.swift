@@ -1,5 +1,6 @@
+
 //
-//  Interpretador.swift
+//  InterpretadorFaturaService.swift
 //  MIB
 //
 //  Created by Gabriel Groppo on 25/11/26.
@@ -8,17 +9,33 @@
 import Foundation
 import FoundationModels
 
+@Generable
+struct CategoriaUnicaIA {
+
+    @Guide(.anyOf([
+        "Alimentação",
+        "Transporte",
+        "Moradia",
+        "Saúde",
+        "Lazer",
+        "Assinaturas",
+        "Compras",
+        "Outros"
+    ]))
+    var categoria: String
+}
+
 enum ErroInterpretacao: LocalizedError {
     case modeloIndisponivel
-    case textoVazio
+    case respostaInvalida
 
     var errorDescription: String? {
         switch self {
         case .modeloIndisponivel:
             return "A Apple Intelligence não está disponível neste dispositivo."
 
-        case .textoVazio:
-            return "Não há texto da fatura para interpretar."
+        case .respostaInvalida:
+            return "A Apple Intelligence retornou categorias inconsistentes."
         }
     }
 }
@@ -36,158 +53,168 @@ struct InterpretadorFaturaService {
         return false
     }
 
-
-    func interpretar(
-        texto: String
-    ) async throws -> [LancamentoExtraido] {
+    func categorizar(
+        _ candidatos: [CandidatoLancamento]
+    ) async throws -> [String] {
 
         guard disponivel else {
             throw ErroInterpretacao.modeloIndisponivel
         }
 
-        guard !texto.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        ).isEmpty else {
-            throw ErroInterpretacao.textoVazio
+        guard !candidatos.isEmpty else {
+            return []
         }
 
         let instrucoes = """
-        Você interpreta faturas brasileiras de cartão de crédito.
+        Você categoriza despesas de cartão de crédito no Brasil.
 
-        Extraia todos os lançamentos financeiros presentes no documento.
+        Classifique cada estabelecimento em uma das categorias:
+        Alimentação, Transporte, Moradia, Saúde,
+        Lazer, Assinaturas, Compras ou Outros.
 
-        TIPOS DE LANÇAMENTO:
-        - compra: compras e despesas realizadas no cartão.
-        - estorno: devoluções, reembolsos ou cancelamentos de compras.
-        - pagamento: pagamento realizado para quitar a fatura.
-        - encargo: juros, multas e tarifas cobradas pelo banco.
+        CRITÉRIOS:
 
-        REGRAS IMPORTANTES:
-        1. Uma compra comum deve ser classificada como "compra".
-        2. Não confunda compras com estornos.
-        3. Somente classifique como "estorno" quando o documento
-           indicar claramente uma devolução, reembolso ou crédito.
-        4. Compras do mesmo estabelecimento e valor podem ser
-           transações diferentes. Preserve todas.
-        5. Não interprete uma compra como estorno apenas porque
-           existe outra compra semelhante.
-        6. Para compras parceladas, use o valor da parcela atual.
-        7. Preserve datas e descrições originais.
-        8. Não invente lançamentos.
-        9. Não inclua totais e subtotais da fatura como transações.
+        Alimentação:
+        Restaurantes, lanchonetes, supermercados, padarias,
+        cafeterias, sorveterias e delivery de comida.
 
-        REGRAS PARA VALORES:
-        - Copie os valores exatamente como estão no documento.
-        - Não converta reais para centavos.
-        - Não arredonde nem altere os números.
-        - Preserve os separadores decimais originais.
-        - Não deduza valores ausentes.
+        Transporte:
+        Ônibus, metrô, aplicativos de transporte, táxis,
+        combustíveis, pedágios e estacionamentos.
 
-        CATEGORIZAÇÃO:
-        - Supermercados, restaurantes, cafeterias: Alimentação.
-        - Uber, táxi, ônibus e transporte: Transporte.
-        - Aluguel e despesas residenciais: Moradia.
-        - Farmácias e serviços médicos: Saúde.
-        - Lazer: cinema, shows, parques e atividades de entretenimento
-          pagas individualmente.
-        - Assinaturas: serviços contratados por assinatura,
-          incluindo plataformas de streaming como Netflix,
-          Spotify, Disney+ e outros serviços semelhantes.
-        - Quando um serviço de entretenimento funcionar por
-          assinatura, priorize a categoria "Assinaturas"
-          em vez de "Lazer".
-        - Estornos e reembolsos: Estornos.
-        - Compras em lojas de roupas, papelaria, utensílios: Compras
-        - Descrições desconhecidas: Outros.
+        Moradia:
+        Aluguel, condomínio e despesas residenciais.
 
-        REGRAS DE CATEGORIAS:
-        - Todo lançamento do tipo "estorno" deve receber
-          obrigatoriamente a categoria "Estornos".
-        - Um estabelecimento desconhecido deve ir para "Outros".
-        - Não atribua categorias sem evidências suficientes.
-        - Pagamentos que aparacem na fatura não representam novas despesas logo nao precisam estar presentes no relatório.
+        Saúde:
+        Farmácias, hospitais, clínicas e serviços médicos.
 
-        REGRAS PARA COMPRAS PARCELADAS:
-        - Identifique separadamente o número da parcela
-          e o valor monetário da transação.
-        - Expressões como "PARC 02/03" indicam a segunda
-          parcela de um total de três parcelas.
-        - O número da parcela não representa o valor da compra.
-        - O valor monetário deve ser copiado exatamente
-          do campo correspondente à transação.
-        - Não utilize números presentes na descrição
-          como valores financeiros.
-        
-        REGRAS DE EXTRAÇÃO:
-        - Extraia cada linha de transação apenas uma vez.
-        - Cada lançamento retornado deve corresponder a uma
-          transação individual presente no documento.
-        - Não repita transações já extraídas.
-        - Não crie lançamentos adicionais para completar
-          ou continuar uma sequência.
-        - Preserve a correspondência original entre
-          data, descrição e valor.
-        - Nunca associe a data de uma transação
-          ao estabelecimento de outra.
-        - Não invente transações ausentes no documento.
-        - Se houver duas compras idênticas em linhas
-          diferentes do documento, preserve ambas.
+        Lazer:
+        Jogos digitais, cinema, shows e entretenimento avulso.
+
+        Assinaturas:
+        Streaming, mensalidades de academia e serviços
+        claramente contratados de forma recorrente.
+
+        Compras:
+        Roupas, eletrônicos, acessórios e produtos físicos.
+
+        Outros:
+        Nomes pessoais, descrições desconhecidas ou
+        estabelecimentos sem atividade comercial identificável.
+
+        REGRAS:
+
+        - Analise somente o estabelecimento informado.
+        - Prefixos de pagamento não definem a categoria.
+        - Parcelamento não significa assinatura.
+        - Jogos comprados digitalmente são Lazer.
+        - Delivery de comida é Alimentação.
+        - Serviços de transporte coletivo são Transporte.
+        - Mensalidades de academia são Assinaturas.
+        - Não invente informações sobre estabelecimentos.
+        - Se não houver evidências suficientes, use Outros.
+
+        INTERPRETAÇÃO DE DESCRIÇÕES BANCÁRIAS:
+
+        As descrições podem conter nomes abreviados,
+        códigos de lojas, informações sobre parcelas,
+        cidades e países.
+
+        Esses elementos não determinam a categoria.
+
+        Identifique primeiro o possível nome comercial
+        do estabelecimento e sua atividade.
+
+        O nome comercial pode estar abreviado ou
+        concatenado com informações de localização.
+
+        Ignore códigos de identificação e informações
+        de parcelamento ao determinar a categoria,
+        sem descartar partes relevantes do nome.
+
+        Não invente estabelecimentos desconhecidos.
         """
 
-        // Uma sessão nova para cada interpretação.
-        let sessao = LanguageModelSession(
-            model: modelo,
-            instructions: instrucoes
-        )
+        var categoriasPorDescricao: [String: String] = [:]
+        var categorias: [String] = []
 
-        let inicio = ContinuousClock.now
+        for candidato in candidatos {
 
-        let resposta = try await sessao.respond(
-            to: "Extraia os lançamentos desta fatura:\n\(texto)",
-            generating: ResultadoFaturaIA.self
-        )
+            let chave = candidato.descricao.normalizado
+                .split(whereSeparator: \.isWhitespace)
+                .joined(separator: " ")
 
-        let duracao = inicio.duration(to: .now)
+            if let categoria = categoriasPorDescricao[chave] {
+                categorias.append(categoria)
+                continue
+            }
 
-        print("Tempo de interpretação: \(duracao)")
-
-        return resposta.content.lancamentos.map {
-            corrigirLancamento($0)
-        }
-    }
-
-    private func corrigirLancamento(
-        _ lancamento: LancamentoExtraido
-    ) -> LancamentoExtraido {
-
-        var corrigido = lancamento
-
-        let descricao = lancamento.descricao
-            .folding(
-                options: [
-                    .diacriticInsensitive,
-                    .caseInsensitive
-                ],
-                locale: Locale(identifier: "pt_BR")
+            let sessao = LanguageModelSession(
+                model: modelo,
+                instructions: instrucoes
             )
-            .uppercased()
 
-        if descricao.contains("ESTORNO") ||
-           descricao.contains("REEMBOLSO") {
+            let resposta: LanguageModelSession.Response<CategoriaUnicaIA>
 
-            corrigido.tipo = "estorno"
-            corrigido.categoria = "Estornos"
+            do {
+                resposta = try await sessao.respond(
+                    to: """
+                    Classifique a despesa de cartão de crédito
+                    de acordo com a atividade do estabelecimento.
 
-        } else if descricao.contains("PAGAMENTO RECEBIDO") {
+                    Exemplos de referência:
+                    Steam (jogos digitais) = Lazer
+                    Keeta (delivery de comida) = Alimentação
+                    Mobifácil (passagens de ônibus) = Transporte
+                    iFood (delivery de comida) = Alimentação
+                    Netflix (streaming) = Assinaturas
+                    Uber (corridas) = Transporte
+                    Shopee (compras de produtos) = Compras
 
-            corrigido.tipo = "pagamento"
-            corrigido.categoria = "Outros"
+                    Considere a natureza da transação.
+                    Parcelamento não significa assinatura.
+                    Não invente a atividade de nomes desconhecidos.
 
-        } else if corrigido.tipo == "estorno" {
+                    Estabelecimento a classificar:
+                    \(candidato.descricao)
+                    """,
+                    generating: CategoriaUnicaIA.self
+                )
 
-            corrigido.categoria = "Estornos"
+            } catch {
+                let bloqueioSeguranca: Bool
+
+                if #available(iOS 27.0, *) {
+                    if case .guardrailViolation = error as? LanguageModelError {
+                        bloqueioSeguranca = true
+                    } else {
+                        bloqueioSeguranca = false
+                    }
+                } else {
+                    if case .guardrailViolation =
+                        error as? LanguageModelSession.GenerationError {
+                        bloqueioSeguranca = true
+                    } else {
+                        bloqueioSeguranca = false
+                    }
+                }
+
+                guard bloqueioSeguranca else {
+                    throw error
+                }
+
+                categoriasPorDescricao[chave] = "Outros"
+                categorias.append("Outros")
+
+                continue
+            }
+
+            let categoria = resposta.content.categoria
+
+            categoriasPorDescricao[chave] = categoria
+            categorias.append(categoria)
         }
 
-        return corrigido
+        return categorias
     }
 }
