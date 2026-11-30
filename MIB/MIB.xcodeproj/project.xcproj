@@ -14,6 +14,20 @@
     { "kind": "folder", "path": "MIB", "target-membership": [ "MIB" ] },
     { "kind": "folder", "path": "MIBTests", "target-membership": [ "MIBTests" ] },
     {
+      "kind": "folder",
+      "path": "MIB",
+      "target-membership": [
+        "MIB",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "MIB",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    }, {
       "kind": "group",
       "name": "Products",
       "children": [
@@ -41,6 +55,7 @@
         "ENABLE_PREVIEWS": "YES",
         "ENABLE_USER_SELECTED_FILES": "readonly",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "MIB/Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "MIB - Money in Balance",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",
