@@ -33,12 +33,12 @@ struct ImportarFaturaView: View {
                             .padding(.bottom, 12)
 
                         Text("Importar fatura")
-                            .font(.codecExtraBold(size: 30))
+                            .font(.codecExtraBold(size: 28))
                             .foregroundStyle(Color("titulosSubTitulos"))
                             .padding(.bottom, 12)
 
                         Text("Selecione o PDF da sua fatura")
-                            .font(.codecRegular(size: 20))
+                            .font(.codecRegular(size: 18))
                             .foregroundStyle(Color("titulosSubTitulos"))
                             .padding(.bottom, 20)
 

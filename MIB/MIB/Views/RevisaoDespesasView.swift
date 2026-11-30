@@ -18,6 +18,9 @@ struct RevisaoDespesasView: View {
     var body: some View {
 
         ZStack {
+            
+            Color.fundo
+            .ignoresSafeArea()
 
             VStack(spacing: 0) {
 
@@ -30,12 +33,12 @@ struct RevisaoDespesasView: View {
                             .padding(.bottom, 12)
 
                         Text("Revisar despesas")
-                            .font(.codecExtraBold(size: 30))
+                            .font(.codecExtraBold(size: 28))
                             .foregroundStyle(Color("titulosSubTitulos"))
                             .padding(.bottom, 12)
 
                         Text("Ajuste categorias se necessário.")
-                            .font(.codecRegular(size: 20))
+                            .font(.codecRegular(size: 18))
                             .foregroundStyle(Color("titulosSubTitulos"))
                             .padding(.bottom, 32)
 

@@ -15,7 +15,10 @@ struct RelatorioDespesasView: View {
     var body: some View {
 
         ZStack {
-
+            
+            Color.fundo
+            .ignoresSafeArea()
+            
             VStack(spacing: 0) {
 
                 ScrollView(showsIndicators: false) {
@@ -40,7 +43,7 @@ struct RelatorioDespesasView: View {
                             .padding(.bottom, 12)
 
                         Text("JANEIRO 2026")
-                            .font(.soraRegular(size: 20))
+                            .font(.soraRegular(size: 18))
                             .foregroundStyle(Color("titulosSubTitulos"))
                             .padding(.bottom, 32)
 
