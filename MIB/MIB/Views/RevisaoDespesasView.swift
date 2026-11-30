@@ -26,6 +26,7 @@ struct RevisaoDespesasView: View {
                     VStack(alignment: .leading, spacing: 5) {
 
                         BotaoVoltar()
+                            .padding(.top, 10)
                             .padding(.bottom, 12)
 
                         Text("Revisar despesas")
@@ -69,12 +70,11 @@ struct RevisaoDespesasView: View {
                                 estabelecimento: "Rodrigo Silva",
                                 data: "01/01/2026",
                                 nomeIcone: "globe",
-                                categoria: $categoria4
-                            )
+                                categoria: $categoria4)
                         }
                     }
                     .padding(.horizontal, 20)
-                    .padding(.top, 24)
+                    .padding(.top, 6)
                     .padding(.bottom, 24)
                 }
 
@@ -82,7 +82,7 @@ struct RevisaoDespesasView: View {
                 }
                 .padding(.horizontal, 40)
                 .padding(.top, 12)
-                .padding(.bottom, 32)
+                .padding(.bottom, 10)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
