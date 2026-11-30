@@ -33,21 +33,21 @@ struct ImportarFaturaView: View {
                             .padding(.bottom, 12)
 
                         Text("Importar fatura")
-                            .font(.system(size: 30, weight: .bold))
+                            .font(.codecExtraBold(size: 30))
                             .foregroundStyle(Color("titulosSubTitulos"))
                             .padding(.bottom, 12)
 
                         Text("Selecione o PDF da sua fatura")
-                            .font(.system(size: 20, weight: .regular))
+                            .font(.codecRegular(size: 20))
                             .foregroundStyle(Color("titulosSubTitulos"))
                             .padding(.bottom, 20)
 
                         Text("O processamento das suas faturas acontece no próprio dispositivo. Seus arquivos não são enviados ou compartilhados com terceiros.")
-                            .font(.system(size: 14, weight: .regular))
+                            .font(.codecRegular(size: 12))
                             .foregroundStyle(.black)
                             .padding(14)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color("botaoIcone").opacity(0.55))
+                            .background(Color.aviso)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                             .padding(.bottom, 26)
 
@@ -61,7 +61,7 @@ struct ImportarFaturaView: View {
 
                         CardImportarPDF()
                     }
-                    .padding(.horizontal, 28)
+                    .padding(.horizontal, 20)
                     .padding(.top, 40)
                     .padding(.bottom, 24)
                 }

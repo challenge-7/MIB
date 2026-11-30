@@ -12,9 +12,9 @@ struct BotaoFiltro: View {
     var body: some View {
         Image(systemName: "line.3.horizontal.decrease")
             .font(.system(size: 20, weight: .bold))
-            .foregroundStyle(.titulosSubTitulos)
+            .foregroundStyle(.black)
             .frame(width: 44, height: 44)
-            .background(Color("botaoIcone"))
+            .background(Color.botaoIcone)
             .clipShape(Circle())
     }
 }

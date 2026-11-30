@@ -19,9 +19,9 @@ struct BotaoVoltar: View {
 
             Image(systemName: "arrow.left")
                 .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(.titulosSubTitulos)
+                .foregroundStyle(.black)
                 .frame(width: 44, height: 44)
-                .background(Color("botaoIcone"))
+                .background(Color.botaoIcone)
                 .clipShape(Circle())
         }
         .buttonStyle(.plain)

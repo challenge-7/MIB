@@ -11,14 +11,14 @@ struct CardImportarPDF: View {
 
     var body: some View {
 
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
 
             Image(systemName: "square.and.arrow.down")
-                .font(.system(size: 22, weight: .medium))
+                .font(.system(size: 20, weight: .bold))
 
             Text("Importar novo PDF")
-                .font(.system(size: 20, weight: .medium))
-                .fontWeight(.semibold)
+                .font(.codecBold(size: 20))
+               
         }
         .foregroundStyle(Color("importarPDF"))
         .frame(maxWidth: .infinity)

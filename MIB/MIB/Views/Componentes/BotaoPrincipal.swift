@@ -20,7 +20,7 @@ struct BotaoPrincipal: View {
         } label: {
 
             Text(titulo)
-                .font(.system(size: 16, weight: .bold))
+                .font(.codecBold(size: 16))
                 .foregroundStyle(.secundaria)
                 .frame(maxWidth: .infinity)
                 .frame(height: 44)

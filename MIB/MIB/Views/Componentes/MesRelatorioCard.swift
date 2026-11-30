@@ -18,11 +18,11 @@ struct MesRelatorioCard: View {
 
             VStack(alignment: .leading, spacing: 22) {
                 Text(mes)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.codecExtraBold(size: 16))
                     .foregroundStyle(Color.titulosSubTitulos)
 
                 Text("\(quantidadeFaturas) faturas")
-                    .font(.system(size: 12, weight: .regular))
+                    .font(.soraMedium(size: 12))
                     .foregroundStyle(.primaria)
             }
 
@@ -30,7 +30,7 @@ struct MesRelatorioCard: View {
 
             HStack(spacing: 10) {
                 Text(valorTotal)
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.soraBold(size: 12))
                     .foregroundStyle(.primaria)
 
                 Image(systemName: "chevron.right")
