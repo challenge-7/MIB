@@ -15,47 +15,8 @@ struct CandidatoLancamento {
 }
 
 enum SegmentadorLancamentos {
-
-    // MARK: - Classificação das movimentações
-
-    static func identificarTipo(
-        do candidato: CandidatoLancamento
-    ) -> TipoLancamento {
-
-        let descricao = candidato.descricao.normalizado
-
-        if descricao.contains("ESTORNO") ||
-           descricao.contains("REEMBOLSO") ||
-           descricao.contains("DEVOLUCAO") {
-            return .estorno
-        }
-
-        if descricao.contains("PAGAMENTO VIA CONTA") ||
-           descricao.contains("PAGAMENTO RECEBIDO") ||
-           descricao.contains("PAGAMENTO DE FATURA") ||
-           descricao.hasPrefix("PAGAMENTO EM ") {
-
-            return .pagamento
-        }
-        
-        if candidato.valor < .zero {
-            return .estorno
-        }
-
-
-
-        if descricao.contains("IOF") ||
-           descricao.contains("JUROS") ||
-           descricao.contains("MULTA") ||
-           descricao.contains("ROTATIVO") {
-            return .encargo
-        }
-
-        return .compra
-    }
-
+    
     // MARK: - Identificação de lançamentos
-
     static func identificar(
         _ linhas: [LinhaPagina]
     ) -> [CandidatoLancamento] {
@@ -329,236 +290,26 @@ enum SegmentadorLancamentos {
 
         return identificarTodos(linhasAtuais)
     }
-
-    // MARK: - Identificação de valores financeiros
-
-    static func identificarIOFInternacional(
-        _ linhas: [LinhaPagina]
-    ) -> Decimal? {
-
-        let padrao = #"REPASSE\s+DE\s+IOF.*?(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})\s*$"#
-
-        guard let regex = try? NSRegularExpression(
-            pattern: padrao
-        ) else {
-            return nil
-        }
-
-        for linha in linhas {
-
-            let texto = linha.texto.normalizado
-
-            guard texto.contains("REPASSE DE IOF") else {
-                continue
-            }
-
-            let intervalo = NSRange(
-                texto.startIndex..<texto.endIndex,
-                in: texto
-            )
-
-            guard let resultado = regex.firstMatch(
-                in: texto,
-                range: intervalo
-            ),
-            let valorTexto = capturar(
-                1,
-                de: resultado,
-                no: texto
-            ) else {
-                continue
-            }
-
-            return converterValor(valorTexto)
-        }
-
-        return nil
-    }
-
     
-    static func identificarTotalDeclarado(
-        _ linhas: [LinhaPagina]
-    ) -> Decimal? {
-
-       
-        let padraoPrincipal = #"^(?:TOTAL\s+DOS\s+LANCAMENTOS\s+ATUAIS|TOTAL\s+DA\s+SUA\s+FATURA|TOTAL\s+DA\s+FATURA|VALOR\s+TOTAL\s+DA\s+FATURA|FATURA\s+ATUAL|SUBTOTAL\s+DE\s+COMPRAS\s+E\s+ESTORNOS)\s+(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})*|\d+),\d{2})$"#
-
-
-
-        let padraoAlternativo = #"^TOTAL\s+A\s+PAGAR\s+(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})*|\d+),\d{2})$"#
-
-        guard let regexPrincipal = try? NSRegularExpression(
-            pattern: padraoPrincipal
-        ),
-        let regexAlternativo = try? NSRegularExpression(
-            pattern: padraoAlternativo
-        ) else {
-            return nil
-        }
-
-        var totalAlternativo: Decimal?
-
-        for linha in linhas {
-            let texto = linha.texto.normalizado
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-
-            let intervalo = NSRange(
-                texto.startIndex..<texto.endIndex,
-                in: texto
-            )
-
-            if let resultado = regexPrincipal.firstMatch(
-                in: texto,
-                range: intervalo
-            ),
-            let valorTexto = capturar(
-                1,
-                de: resultado,
-                no: texto
-            ),
-            let valor = converterValor(valorTexto) {
-                return valor
-            }
-
-            if let resultado = regexAlternativo.firstMatch(
-                in: texto,
-                range: intervalo
-            ),
-            let valorTexto = capturar(
-                1,
-                de: resultado,
-                no: texto
-            ) {
-                totalAlternativo = converterValor(valorTexto)
-            }
-        }
-        
-        let padraoValorInicial = #"^R\$\s*((?:\d{1,3}(?:\.\d{3})*|\d+),\d{2})(?=\D|$)"#
-
-        if let regexValor = try? NSRegularExpression(
-            pattern: padraoValorInicial
-        ) {
-            for indice in linhas.indices {
-
-                let titulo = linhas[indice].texto.normalizado
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-
-                guard titulo == "VALOR TOTAL",
-                      indice + 1 < linhas.count else {
-                    continue
-                }
-
-                let proximaLinha = linhas[indice + 1].texto
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-
-                let intervalo = NSRange(
-                    proximaLinha.startIndex..<proximaLinha.endIndex,
-                    in: proximaLinha
-                )
-
-                guard let resultado = regexValor.firstMatch(
-                    in: proximaLinha,
-                    range: intervalo
-                ),
-                let valorTexto = capturar(
-                    1,
-                    de: resultado,
-                    no: proximaLinha
-                ),
-                let valor = converterValor(valorTexto) else {
-                    continue
-                }
-
-                return valor
-            }
-        }
-
-        
-        return totalAlternativo
-    }
-
-
-    // MARK: - Conciliação financeira
-
-    
-    static func calcularTotal(
-        candidatos: [CandidatoLancamento],
-        iofInternacional: Decimal
-    ) -> Decimal {
-
-        var total = iofInternacional
-
-        for candidato in candidatos {
-
-            let tipo = identificarTipo(do: candidato)
-
-            switch tipo {
-
-            case .compra, .encargo:
-                total += candidato.valor
-
-            case .estorno:
-                let valorAbsoluto = candidato.valor < .zero
-                    ? -candidato.valor
-                    : candidato.valor
-
-                total -= valorAbsoluto
-
-            case .pagamento:
-                continue
-            }
-        }
-
-        return total
-    }
-
-    static func conciliar(
-        candidatos: [CandidatoLancamento],
-        iofInternacional: Decimal,
-        totalDeclarado: Decimal
-    ) -> Bool {
-
-        let totalCalculado = calcularTotal(
-            candidatos: candidatos,
-            iofInternacional: iofInternacional
-        )
-
-        return totalCalculado == totalDeclarado
-    }
-
-
     // MARK: - Métodos auxiliares
-
     private static func capturar(
         _ indice: Int,
         de resultado: NSTextCheckingResult,
         no texto: String
     ) -> String? {
 
-        guard let intervalo = Range(
-            resultado.range(at: indice),
-            in: texto
-        ) else {
-            return nil
-        }
-
-        return String(texto[intervalo])
+        return UtilitarioValoresPDF.capturar(
+            indice,
+            de: resultado,
+            no: texto
+        )
     }
 
     private static func converterValor(
         _ texto: String
     ) -> Decimal? {
 
-        let valorNormalizado = texto
-            .replacingOccurrences(of: "R$", with: "")
-            .replacingOccurrences(of: "−", with: "-")
-            .replacingOccurrences(of: " ", with: "")
-            .replacingOccurrences(of: ".", with: "")
-            .replacingOccurrences(of: ",", with: ".")
-
-        return Decimal(
-            string: valorNormalizado,
-            locale: Locale(identifier: "en_US_POSIX")
-        )
+        return UtilitarioValoresPDF.converterValor(texto)
     }
+
 }
