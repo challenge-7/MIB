@@ -27,10 +27,18 @@ struct RevisaoDespesasView: View {
                 ScrollView(showsIndicators: false) {
 
                     VStack(alignment: .leading, spacing: 5) {
-
-                        BotaoVoltar()
-                            .padding(.top, 10)
-                            .padding(.bottom, 12)
+                        
+                        HStack{
+                            
+                            BotaoVoltar()
+                                 
+                            Spacer()
+                            
+                            BotaoFiltro()
+                            
+                        }
+                        .padding(.top, 10)
+                        .padding(.bottom, 12)
 
                         Text("Revisar despesas")
                             .font(.codecExtraBold(size: 28))

@@ -61,7 +61,6 @@ struct RelatorioDespesasView: View {
 
                             CardCategoriaRelatorio(
                                 categoria: "Alimentação",
-                                quantidadeFaturas: 2,
                                 valorTotal: "R$ 110,40",
                                 nomeIcone: "fork.knife",
                                 despesas: [
@@ -78,7 +77,6 @@ struct RelatorioDespesasView: View {
 
                             CardCategoriaRelatorio(
                                 categoria: "Lazer",
-                                quantidadeFaturas: 3,
                                 valorTotal: "R$ 19,40",
                                 nomeIcone: "ticket",
                                 despesas: [
