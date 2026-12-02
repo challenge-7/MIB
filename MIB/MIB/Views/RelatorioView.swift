@@ -27,7 +27,7 @@ struct RelatorioView: View {
             $0.tipo != "cancelado"
         }
     }
-
+//teste
     private var categoriasAgrupadas:
         [String: [LancamentoTemporario]] {
 
