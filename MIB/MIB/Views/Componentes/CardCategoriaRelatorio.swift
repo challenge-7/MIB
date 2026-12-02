@@ -91,7 +91,7 @@ struct CardCategoriaRelatorio: View {
 
                     Text("Valor total: \(valorTotal)")
                         .font(.soraRegular(size: 12))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.neutro)
                 }
             }
             .padding(16)
