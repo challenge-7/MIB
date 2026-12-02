@@ -9,8 +9,8 @@ struct MyApp: App {
         }
         .modelContainer(for: [
             Relatorio.self,
-            Lancamento.self
+            Lancamento.self,
+            FaturaPDF.self
         ])
     }
 }
-//commit teste pra atualizar nome da branch

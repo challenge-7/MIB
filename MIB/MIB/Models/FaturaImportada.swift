@@ -10,6 +10,24 @@ import Foundation
 struct FaturaImportada: Identifiable {
 
     let id = UUID()
+
     let nomeArquivo: String
+
     let textoExtraido: String
+
+    let dadosPDF: Data
+
+    let idFaturaSalva: UUID?
+
+    init(
+        nomeArquivo: String,
+        textoExtraido: String,
+        dadosPDF: Data,
+        idFaturaSalva: UUID? = nil
+    ) {
+        self.nomeArquivo = nomeArquivo
+        self.textoExtraido = textoExtraido
+        self.dadosPDF = dadosPDF
+        self.idFaturaSalva = idFaturaSalva
+    }
 }

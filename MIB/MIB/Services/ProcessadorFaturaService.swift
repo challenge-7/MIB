@@ -28,17 +28,9 @@ struct ProcessadorFaturaService {
 
     private let leitor = LeitorPDFService()
 
-    func processar(url: URL) throws -> ResultadoProcessamentoFatura {
+    func processar(dadosPDF: Data) throws -> ResultadoProcessamentoFatura {
 
-        let acessoAutorizado = url.startAccessingSecurityScopedResource()
-
-        defer {
-            if acessoAutorizado {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
-
-        guard let documento = PDFDocument(url: url) else {
+        guard let documento = PDFDocument(data: dadosPDF) else {
             throw ErroLeituraPDF.documentoInvalido
         }
 
@@ -52,7 +44,7 @@ struct ProcessadorFaturaService {
         for pagina in 0..<documento.pageCount {
 
             let fragmentos = try leitor.extrairFragmentosDigitais(
-                de: url,
+                de: dadosPDF,
                 indicePagina: pagina
             )
 
