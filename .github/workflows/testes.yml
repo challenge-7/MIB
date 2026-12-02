@@ -1,0 +1,64 @@
+
+name: Testes automatizados MIB
+
+on:
+  pull_request:
+    branches:
+      - dev
+
+  push:
+    branches:
+      - dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-mib-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    name: Executar testes iOS
+    runs-on: macos-26
+    timeout-minutes: 40
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Verificar versão do Xcode
+        run: xcodebuild -version
+
+      - name: Executar testes automatizados
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PROJECT_PATH="$(find . -maxdepth 5 -type d -name '*.xcodeproj' -prune -print -quit)"
+          WORKSPACE_PATH="$(find . -maxdepth 5 -type d -name '*.xcworkspace' -prune -print -quit)"
+
+          run_tests() {
+            xcodebuild test "$@" \
+              -scheme "MIB" \
+              -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' \
+              -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+              -parallel-testing-enabled NO \
+              CODE_SIGNING_ALLOWED=NO
+          }
+
+          if [ -n "$WORKSPACE_PATH" ]; then
+            echo "Workspace encontrada: $WORKSPACE_PATH"
+            run_tests -workspace "$WORKSPACE_PATH"
+
+          elif [ -n "$PROJECT_PATH" ]; then
+            echo "Projeto encontrado: $PROJECT_PATH"
+            run_tests -project "$PROJECT_PATH"
+
+          else
+            echo "ERRO: Nenhum projeto Xcode foi encontrado."
+            exit 1
+          fi
+
