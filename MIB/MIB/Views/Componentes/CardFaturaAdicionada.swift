@@ -16,7 +16,7 @@ struct CardFaturaAdicionada: View {
         VStack(alignment: .leading, spacing: 22) {
 
             Text("Fatura adicionada")
-                .font(.system(size: 18, weight: .bold))
+                .font(.codecExtraBold(size: 16))
                 .foregroundStyle(.primary)
 
             VStack(spacing: 22) {
@@ -32,12 +32,12 @@ struct CardFaturaAdicionada: View {
                         VStack(alignment: .leading, spacing: 8) {
 
                             Text(arquivo)
-                                .font(.system(size: 18, weight: .bold))
+                                .font(.codecBold(size: 16))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
 
                             Text("PDF | Documento selecionado")
-                                .font(.system(size: 14, weight: .regular))
+                                .font(.codecRegular(size: 14))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
@@ -56,7 +56,7 @@ struct CardFaturaAdicionada: View {
         .background(Color.clear)
         .overlay {
             RoundedRectangle(cornerRadius: 10)
-                .stroke(Color.tracadoFatura, lineWidth: 1)
+                .stroke(Color.tracadoFatura, lineWidth: 0.5)
         }
     }
 }
