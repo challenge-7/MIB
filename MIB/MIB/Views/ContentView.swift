@@ -12,7 +12,6 @@ struct ContentView: View {
 
     @StateObject private var viewModel = ImportacaoViewModel()
     @StateObject private var relatorioViewModel = RelatorioViewModel()
-
     @State private var mostrarArquivos = false
     @State private var mostrarDescarte = false
     @State private var erroSalvamento: String?
@@ -22,7 +21,7 @@ struct ContentView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack{
             Group {
                 switch viewModel.etapa {
                 case .importacao:
@@ -77,7 +76,8 @@ struct ContentView: View {
                 Text(mensagemErroAtual ?? "")
             }
             .toolbar {
-                if viewModel.etapa != .importacao {
+                if viewModel.etapa != .importacao ||
+                   viewModel.relatorioEmEdicao != nil {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Descartar", role: .destructive) {
                             mostrarDescarte = true
@@ -120,11 +120,26 @@ struct ContentView: View {
                 .disabled(viewModel.processando)
 
                 ForEach(viewModel.faturas) { fatura in
-                    Label(
-                        fatura.nomeArquivo,
-                        systemImage: "doc.text"
-                    )
-                    .font(.subheadline)
+
+                    HStack {
+
+                        Label(
+                            fatura.nomeArquivo,
+                            systemImage: "doc.text"
+                        )
+                        .font(.subheadline)
+
+                        Spacer()
+
+                        Button(role: .destructive) {
+                            viewModel.removerFatura(id: fatura.id)
+                        } label: {
+                            Image(systemName: "minus.circle")
+                                .foregroundStyle(.red)
+                        }
+                        .disabled(viewModel.processando)
+
+                    }
                 }
 
                 if !viewModel.faturas.isEmpty {
@@ -183,8 +198,26 @@ struct ContentView: View {
                                         relatorio,
                                         contexto: contexto
                                     )
-                                }
-                            )
+                                },
+                                onEditar: {
+                                    do {
+                                        try viewModel.iniciarEdicao(relatorio)
+
+                                        print("===== EDIÇÃO INICIADA =====")
+                                        print("Relatório: \(relatorio.nome)")
+                                        print("Faturas carregadas: \(viewModel.faturas.count)")
+
+                                        return true
+
+                                    } catch {
+                                        erroSalvamento = error.localizedDescription
+
+                                        print("===== ERRO AO INICIAR EDIÇÃO =====")
+                                        print(error.localizedDescription)
+
+                                        return false
+                                    }
+                                })
                         } label: {
                             HStack {
                                 Image(systemName: "doc.text")

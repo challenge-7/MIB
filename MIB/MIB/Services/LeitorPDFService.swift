@@ -53,6 +53,25 @@ struct LeitorPDFService {
 
         return texto
     }
+    
+    func extrairTexto(de dadosPDF: Data) throws -> String {
+
+        guard let documento = PDFDocument(data: dadosPDF) else {
+            throw ErroLeituraPDF.documentoInvalido
+        }
+
+        let texto = selecionarPaginasRelevantes(
+            documento: documento
+        )
+
+        guard !texto.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        ).isEmpty else {
+            throw ErroLeituraPDF.textoNaoEncontrado
+        }
+
+        return texto
+    }
 
     // MARK: - Extração de fragmentos digitais
 
@@ -70,6 +89,37 @@ struct LeitorPDFService {
         }
 
         guard let documento = PDFDocument(url: url),
+              let pagina = documento.page(at: indicePagina) else {
+            throw ErroLeituraPDF.documentoInvalido
+        }
+
+        let area = pagina.bounds(for: .mediaBox)
+
+        guard let selecao = pagina.selection(for: area) else {
+            return []
+        }
+
+        return selecao.selectionsByLine().compactMap { linha in
+
+            guard let texto = linha.string?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+                  !texto.isEmpty else {
+                return nil
+            }
+
+            return FragmentoTexto(
+                texto: texto,
+                caixa: linha.bounds(for: pagina)
+            )
+        }
+    }
+    
+    func extrairFragmentosDigitais(
+        de dadosPDF: Data,
+        indicePagina: Int
+    ) throws -> [FragmentoTexto] {
+
+        guard let documento = PDFDocument(data: dadosPDF),
               let pagina = documento.page(at: indicePagina) else {
             throw ErroLeituraPDF.documentoInvalido
         }

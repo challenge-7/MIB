@@ -16,14 +16,20 @@ final class Relatorio {
 
     @Relationship(deleteRule: .cascade)
     var lancamentos: [Lancamento] = []
-
+    
+    @Relationship(deleteRule: .cascade)
+    var faturasPDF: [FaturaPDF] = []
+    
     init(
         nome: String,
         dataCriacao: Date = .now,
-        lancamentos: [Lancamento] = []
+        lancamentos: [Lancamento] = [],
+        faturasPDF: [FaturaPDF] = []
     ) {
         self.nome = nome
         self.dataCriacao = dataCriacao
         self.lancamentos = lancamentos
+        self.faturasPDF = faturasPDF
     }
+
 }
