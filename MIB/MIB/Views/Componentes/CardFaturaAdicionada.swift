@@ -53,7 +53,8 @@ struct CardFaturaAdicionada: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.clear)
+        .background(Color.faturaAdicionada)
+        .cornerRadius(10)
         .overlay {
             RoundedRectangle(cornerRadius: 10)
                 .stroke(Color.tracadoFatura, lineWidth: 0.5)
