@@ -33,7 +33,7 @@ struct CardDespesa: View {
         HStack(spacing: 12) {
 
             Image(systemName: nomeIcone)
-                .font(.system(size: 28, weight: .semibold))
+                .font(.system(size: 26, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 55, height: 55)
                 .background(Color.categorias)
@@ -57,6 +57,7 @@ struct CardDespesa: View {
 
             VStack(alignment: .trailing, spacing: 10) {
                 
+
                 Menu {
                     ForEach(categorias, id: \.self) { item in
                         Button {
@@ -66,25 +67,31 @@ struct CardDespesa: View {
                         }
                     }
                 } label: {
-                    HStack(spacing: 8) {
+
+                    HStack(spacing: 0) {
+
                         Text(categoria)
                             .font(.codecRegular(size: 12))
-                            .fixedSize(horizontal: true, vertical: false)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .frame(maxWidth: .infinity, alignment: .center)
 
                         Image(systemName: "chevron.down")
                             .font(.system(size: 12, weight: .medium))
+                            .frame(width: 18)
                     }
                     .foregroundStyle(.black)
-                    .padding(.horizontal, 12)
-                    .frame(height: 30)
+                    .padding(.horizontal, 8)
+                    .frame(width: 124, height: 30)
                     .background(Color.pickerCategoria)
                     .clipShape(Capsule())
                 }
+                .buttonStyle(.plain)
                 .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(1)
 
                 Text(data)
-                    .font(.soraRegular(size: 10))
+                    .font(.soraRegular(size: 11))
                     .foregroundStyle(.importarPDF)
                     .lineLimit(1)
             }
@@ -97,3 +104,15 @@ struct CardDespesa: View {
     }
 }
 
+#Preview {
+    @Previewable @State var categoria = "Assinaturas"
+
+    CardDespesa(
+        valor: "R$ 1.890,60",
+        estabelecimento: "Osnir",
+        data: "04/01/2026",
+        nomeIcone: "fork.knife",
+        categoria: $categoria
+    )
+    .padding()
+}

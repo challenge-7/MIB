@@ -5,12 +5,12 @@
 //  Created by Mariana Fracaroli Lopes on 30/11/26.
 //
 
+
 import SwiftUI
 
 struct CardCategoriaRelatorio: View {
 
     let categoria: String
-    let quantidadeFaturas: Int
     let valorTotal: String
     let nomeIcone: String
 
@@ -34,19 +34,20 @@ struct CardCategoriaRelatorio: View {
 
                     VStack(spacing: 12) {
 
-                    HStack(alignment: .center) {
+                        HStack(alignment: .center) {
 
-                        Text(despesa.valor)
-                            .font(.soraSemiBold(size: 24))
-                            .foregroundStyle(.primaria)
+                            Text(despesa.valor)
+                                .font(.soraSemiBold(size: 24))
+                                .foregroundStyle(.primaria)
 
                             Spacer()
 
                             Text(despesa.banco)
                                 .font(.codecRegular(size: 12))
                                 .foregroundStyle(.black)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(width: 120, height: 22)
                                 .background(Color.cardBancos)
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
                         }
@@ -71,6 +72,7 @@ struct CardCategoriaRelatorio: View {
                 }
             }
             .background(Color.cardRelatorios)
+            .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 3)
 
         } label: {
 
@@ -87,16 +89,10 @@ struct CardCategoriaRelatorio: View {
                         .font(.codecBold(size: 16))
                         .foregroundStyle(.white)
 
-                    Text("\(quantidadeFaturas) faturas")
+                    Text("Valor total: \(valorTotal)")
                         .font(.soraRegular(size: 12))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.neutro)
                 }
-
-                Spacer()
-
-                Text(valorTotal)
-                    .font(.soraSemiBold(size: 15))
-                    .foregroundStyle(.white)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -114,7 +110,6 @@ struct CardCategoriaRelatorio: View {
 
     CardCategoriaRelatorio(
         categoria: "Alimentação",
-        quantidadeFaturas: 2,
         valorTotal: "R$ 110,40",
         nomeIcone: "fork.knife",
         despesas: [
@@ -134,4 +129,3 @@ struct CardCategoriaRelatorio: View {
     )
     .padding()
 }
-
