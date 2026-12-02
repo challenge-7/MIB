@@ -37,9 +37,12 @@ struct RelatoriosView: View {
                 VStack(alignment: .leading, spacing: 34) {
 
                     HStack {
-                        Text("Relatórios")
+                        Text("MIB")
                             .font(.codecExtraBold(size: 30))                          .foregroundStyle(Color.titulosSubTitulos)
                         Spacer()
+                        
+                        BotaoAdicionar()
+                        
                         BotaoFiltro()
                     }
                     .padding(.top, 70)
