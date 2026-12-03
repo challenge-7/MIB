@@ -231,7 +231,7 @@ struct DivisorFaturaService {
                 let valor = linhas[proximoIndice]
                     .trimmingCharacters(in: .whitespacesAndNewlines)
 
-                let formatoMonetario = #"^\d{1,3}(?:\\.\d{3})\*,\d{2}$"#
+                let formatoMonetario = #"^\d{1,3}(?:\.\d{3})*,\d{2}$"#
 
                 guard valor.range(
                     of: formatoMonetario,
