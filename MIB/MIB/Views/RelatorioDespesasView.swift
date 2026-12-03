@@ -106,8 +106,13 @@ struct RelatorioDespesasView: View {
                                 let despesas =
                                 relatorioViewModel.comprasPorCategoria[categoria] ?? []
                                 
-                                let totalCategoria = despesas.reduce(0) {
-                                    $0 + $1.valorCentavos
+                                let totalCategoria = despesas.reduce(0) { total, lancamento in
+
+                                    if lancamento.tipo == "estorno" {
+                                        return total - abs(lancamento.valorCentavos)
+                                    }
+
+                                    return total + lancamento.valorCentavos
                                 }
                                 
                                 CardCategoriaRelatorio(

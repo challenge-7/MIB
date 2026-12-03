@@ -29,8 +29,8 @@ final class ImportacaoViewModel: ObservableObject {
 
     @Published var erroSalvamento: String?
 
-    private let leitorPDF = LeitorPDFService()
-    private let interpretador = InterpretadorFaturaService()
+    private let preparadorFaturas = PreparadorFaturasService()
+    private let geradorLancamentos = GeradorLancamentosService()
     private let relatorioRepository = RelatorioRepository()
     private let identificadorBanco = IdentificadorBancoService()
 
@@ -51,30 +51,14 @@ final class ImportacaoViewModel: ObservableObject {
                 print("===== PDF IMPORTADO =====")
                 print("Nome: \(url.lastPathComponent)")
 
-                // Lê os bytes do PDF diretamente para a memória.
-                let dadosPDF = try ArmazenamentoPDFService
-                    .lerDadosPDF(de: url)
-
-                // Extrai o texto diretamente dos dados binários.
-                let texto = try leitorPDF.extrairTexto(
-                    de: dadosPDF
+                let resultado = try preparadorFaturas.preparar(
+                    url: url
                 )
 
-                // Processa os lançamentos sem utilizar arquivos físicos.
-                let processamento = try ProcessadorFaturaService()
-                    .processar(dadosPDF: dadosPDF)
-
-                novasFaturas.append(
-                    FaturaImportada(
-                        nomeArquivo: url.lastPathComponent,
-                        textoExtraido: texto,
-                        dadosPDF: dadosPDF
-                    )
-                )
-
-                novosProcessamentos.append(processamento)
+                novasFaturas.append(resultado.fatura)
+                novosProcessamentos.append(resultado.processamento)
             }
-
+            
             guard !novasFaturas.isEmpty else {
                 mensagem = "Nenhum PDF foi selecionado."
                 return
@@ -193,78 +177,14 @@ final class ImportacaoViewModel: ObservableObject {
                     continue
                 }
 
-                // MARK: - Categorização com Apple Intelligence
+                // MARK: - Geração dos lançamentos
 
-                let movimentacoes = processamento.movimentacoes
-
-                let compras = movimentacoes
-                    .filter { $0.tipo == .compra }
-                    .map(\.candidato)
-
-                print("===== INICIANDO CATEGORIZAÇÃO COM IA =====")
-                print("Quantidade de compras: \(compras.count)")
-
-                let categorias = try await interpretador.categorizar(
-                    compras
+                let novosLancamentos = try await geradorLancamentos.gerar(
+                    processamento: processamento,
+                    nomeArquivo: fatura.nomeArquivo
                 )
 
-                print("===== CATEGORIZAÇÃO COM IA CONCLUÍDA =====")
-                print("Categorias recebidas: \(categorias.count)")
-
-                guard categorias.count == compras.count else {
-                    throw ErroInterpretacao.respostaInvalida
-                }
-
-                var indiceCategoria = 0
-
-                for movimentacao in movimentacoes {
-
-                    let candidato = movimentacao.candidato
-
-                    let tipo: String
-                    let categoria: String
-
-                    switch movimentacao.tipo {
-
-                    case .compra:
-                        tipo = "compra"
-                        categoria = categorias[indiceCategoria]
-                        indiceCategoria += 1
-
-                    case .estorno:
-                        tipo = "estorno"
-                        categoria = "Estornos"
-
-                    case .encargo:
-                        tipo = "encargo"
-                        categoria = "Outros"
-
-                    case .pagamento:
-                        continue
-                    }
-
-                    let valorAbsoluto = candidato.valor < .zero
-                        ? -candidato.valor
-                        : candidato.valor
-
-                    let valorCentavos = NSDecimalNumber(
-                        decimal: valorAbsoluto * 100
-                    ).intValue
-
-                    lancamentos.append(
-                        LancamentoTemporario(
-                            data: candidato.data,
-                            descricao: candidato.descricao,
-                            valorCentavos: valorCentavos,
-                            tipo: tipo,
-                            categoria: categoria,
-                            nomeArquivoOrigem: fatura.nomeArquivo
-                        )
-                    )
-                }
-
-                progresso = Double(indice + 1)
-                    / Double(faturas.count)
+                lancamentos.append(contentsOf: novosLancamentos)
             }
 
             guard !lancamentos.isEmpty else {
@@ -272,72 +192,19 @@ final class ImportacaoViewModel: ObservableObject {
                 return
             }
 
-            // MARK: - Identificação do período
+            // MARK: - Definição do período
 
-            // Reúne os períodos identificados nas faturas.
-            let periodosIdentificados = processamentos.compactMap {
-                $0.periodoIdentificado
-            }
-
-            // Remove períodos repetidos.
-            let periodosDistintos = Set(
-                periodosIdentificados.map {
-                    "\($0.ano)-\($0.mes)"
-                }
+            // Solicita ao serviço o período correspondente às faturas.
+            let periodo = try DefinidorPeriodoRelatorio.definir(
+                processamentos: processamentos,
+                relatorioEmEdicao: relatorioEmEdicao
             )
 
-            // Impede a consolidação de períodos diferentes.
-            guard periodosDistintos.count <= 1 else {
-                throw ErroRelatorio.periodosDivergentes
-            }
+            let mesReferencia = periodo.mes
+            let anoReferencia = periodo.ano
+            let periodoProvisorio = periodo.provisorio
 
-            // Define o período de referência do relatório.
-            let calendario = Calendar.current
-            let dataAtual = Date.now
-
-            var mesReferencia = calendario.component(
-                .month,
-                from: dataAtual
-            )
-
-            var anoReferencia = calendario.component(
-                .year,
-                from: dataAtual
-            )
-
-            var periodoProvisorio = true
-
-            if let periodo = periodosIdentificados.first {
-
-                mesReferencia = periodo.mes
-                anoReferencia = periodo.ano
-
-                // Será provisório se alguma fatura não tiver
-                // seu período identificado.
-                periodoProvisorio =
-                    periodosIdentificados.count != processamentos.count
-            }
-
-            // Preserva o período original durante a edição.
-            if let relatorioEmEdicao,
-               (1...12).contains(relatorioEmEdicao.mesReferencia),
-               relatorioEmEdicao.anoReferencia > 0 {
-
-                // Evita adicionar uma fatura de outro período.
-                if let periodo = periodosIdentificados.first,
-                   (periodo.mes != relatorioEmEdicao.mesReferencia ||
-                    periodo.ano != relatorioEmEdicao.anoReferencia) {
-
-                    throw ErroRelatorio.periodosDivergentes
-                }
-
-                mesReferencia = relatorioEmEdicao.mesReferencia
-                anoReferencia = relatorioEmEdicao.anoReferencia
-
-                periodoProvisorio =
-                    relatorioEmEdicao.periodoProvisorio ||
-                    periodosIdentificados.count != processamentos.count
-            }
+            // MARK: - Criação do relatório temporário
 
             // Gera o nome a partir do período de referência.
             let formatador = DateFormatter()
@@ -493,19 +360,15 @@ final class ImportacaoViewModel: ObservableObject {
             try relatorioRepository.atualizar(
                 relatorioEmEdicao,
                 nome: temporario.nome,
+                mesReferencia: temporario.mesReferencia,
+                anoReferencia: temporario.anoReferencia,
+                periodoProvisorio: temporario.periodoProvisorio,
                 lancamentos: lancamentos,
                 faturasPDF: registrosPDF,
                 contexto: contexto
             )
 
-            relatorioEmEdicao.mesReferencia = temporario.mesReferencia
-            relatorioEmEdicao.anoReferencia = temporario.anoReferencia
-            relatorioEmEdicao.periodoProvisorio = temporario.periodoProvisorio
-
-            try contexto.save()
-
         } else {
-
             // Cria um novo relatório.
             let relatorio = Relatorio(
                 nome: temporario.nome,
@@ -578,28 +441,12 @@ final class ImportacaoViewModel: ObservableObject {
 
         for faturaPDF in relatorio.faturasPDF {
 
-            let dadosPDF = faturaPDF.dadosPDF
-
-            let texto = try leitorPDF.extrairTexto(
-                de: dadosPDF
+            let resultado = try preparadorFaturas.preparar(
+                faturaPDF: faturaPDF
             )
 
-            let processamento = try ProcessadorFaturaService()
-                .processar(dadosPDF: dadosPDF)
-
-            // Cria a fatura utilizando o inicializador existente.
-            var faturaImportada = FaturaImportada(
-                nomeArquivo: faturaPDF.nomeArquivo,
-                textoExtraido: texto,
-                dadosPDF: dadosPDF,
-                idFaturaSalva: faturaPDF.id
-            )
-
-            // Recupera o banco armazenado no SwiftData.
-            faturaImportada.banco = faturaPDF.banco
-
-            faturasCarregadas.append(faturaImportada)
-            processamentosCarregados.append(processamento)
+            faturasCarregadas.append(resultado.fatura)
+            processamentosCarregados.append(resultado.processamento)
         }
 
         // Atualiza o estado somente após carregar todas as faturas.

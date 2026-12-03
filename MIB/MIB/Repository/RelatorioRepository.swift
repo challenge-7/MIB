@@ -65,9 +65,20 @@ struct RelatorioRepository {
         }
     }
 
+    
+    /// Atualiza os dados de um relatório existente.
+    ///
+    /// Substitui seus lançamentos e PDFs, preservando
+    /// a identidade do relatório no SwiftData.
+    ///
+    /// Todas as alterações são persistidas em uma
+    /// única operação de salvamento.
     func atualizar(
         _ relatorio: Relatorio,
         nome: String,
+        mesReferencia: Int,
+        anoReferencia: Int,
+        periodoProvisorio: Bool,
         lancamentos: [Lancamento],
         faturasPDF: [FaturaPDF],
         contexto: ModelContext
@@ -79,6 +90,10 @@ struct RelatorioRepository {
 
         // Atualiza os dados do relatório existente.
         relatorio.nome = nome
+        relatorio.mesReferencia = mesReferencia
+        relatorio.anoReferencia = anoReferencia
+        relatorio.periodoProvisorio = periodoProvisorio
+
         relatorio.lancamentos = lancamentos
         relatorio.faturasPDF = faturasPDF
 
@@ -93,11 +108,13 @@ struct RelatorioRepository {
 
         do {
             try contexto.save()
+
         } catch {
             contexto.rollback()
             throw error
         }
     }
+
 
 }
 
