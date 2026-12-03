@@ -44,6 +44,8 @@ struct RelatorioTemporario {
     var mesReferencia: Int
     var anoReferencia: Int
 
+    var periodoProvisorio: Bool = false
+
     var lancamentos: [LancamentoTemporario]
 
     init(

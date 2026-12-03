@@ -29,9 +29,9 @@ struct ContentView: View {
                     caminhoNavegacao.append(.importacao)
                 },
                 onSelecionarMes: { ano, mes in
-                    print("===== MÊS SELECIONADO =====")
-                    print("Ano: \(ano)")
-                    print("Mês: \(mes)")
+                    caminhoNavegacao.append(
+                        .relatorioSalvo(ano: ano, mes: mes)
+                    )
                 }
             )
             .navigationDestination(for: RotaMIB.self) { rota in
@@ -63,9 +63,75 @@ struct ContentView: View {
                             caminhoNavegacao = []
                         }
                     )
+                
+                case .relatorioSalvo(let ano, let mes):
+
+                    if let relatorio = relatoriosSalvos.first(where: {
+                        $0.anoReferencia == ano &&
+                        $0.mesReferencia == mes
+                    }) {
+
+                        RelatorioDespesasView(
+                            viewModel: viewModel,
+                            relatorioViewModel: relatorioViewModel,
+                            relatorioSalvo: relatorio,
+
+                            onEditar: {
+                                do {
+                                    // Carrega os PDFs e os dados do relatório salvo.
+                                    try viewModel.iniciarEdicao(relatorio)
+
+                                    // Substitui a navegação atual pelo fluxo de edição.
+                                    caminhoNavegacao = [.importacao]
+
+                                } catch {
+                                    erroSalvamento = error.localizedDescription
+                                }
+                            },
+
+                            
+                            onExcluir: {
+                                let excluido = relatorioViewModel.excluir(
+                                    relatorio,
+                                    contexto: contexto
+                                )
+
+                                if excluido {
+                                    caminhoNavegacao = []
+                                } else {
+                                    erroSalvamento = relatorioViewModel.mensagemErro
+                                }
+                            }
+                        )
+
+                    } else {
+                        
+                        ContentUnavailableView(
+                            "Relatório não encontrado",
+                            systemImage: "doc.text.magnifyingglass",
+                            description: Text(
+                                "Não foi possível localizar o relatório deste período."
+                            )
+                        )
+                    }
+                    
+                    
                 }
             }
         }
+        .onChange(of: caminhoNavegacao) { caminhoAnterior, caminhoAtual in
+
+            // Verifica se o usuário retornou à tela inicial.
+            let retornouAoInicio = !caminhoAnterior.isEmpty
+                && caminhoAtual.isEmpty
+
+            // Descarta os dados temporários somente
+            // quando existe uma edição em andamento.
+            if retornouAoInicio && viewModel.relatorioEmEdicao != nil {
+                viewModel.descartar()
+            }
+        }
+
     }
 
     private var telaImportacao: some View {
@@ -210,4 +276,5 @@ private enum RotaMIB: Hashable {
     case importacao
     case revisao
     case previa
+    case relatorioSalvo(ano: Int, mes: Int)
 }

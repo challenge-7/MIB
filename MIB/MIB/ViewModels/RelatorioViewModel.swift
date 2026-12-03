@@ -78,20 +78,27 @@ final class RelatorioViewModel: ObservableObject {
             return false
         }
     }
+    
     func agruparHistorico(_ relatorios: [Relatorio]) -> [AnoHistorico] {
 
-        let calendario = Calendar.current
+        // Considera apenas relatórios com período válido.
+        let relatoriosValidos = relatorios.filter {
+            (1...12).contains($0.mesReferencia)
+                && $0.anoReferencia > 0
+        }
 
-        let gruposPorAno = Dictionary(grouping: relatorios) {
-            calendario.component(.year, from: $0.dataCriacao)
+        // Agrupa os relatórios pelo ano de referência.
+        let gruposPorAno = Dictionary(grouping: relatoriosValidos) {
+            $0.anoReferencia
         }
 
         return gruposPorAno.keys.sorted(by: >).map { ano in
 
             let relatoriosDoAno = gruposPorAno[ano] ?? []
 
+            // Agrupa os relatórios pelo mês de referência.
             let gruposPorMes = Dictionary(grouping: relatoriosDoAno) {
-                calendario.component(.month, from: $0.dataCriacao)
+                $0.mesReferencia
             }
 
             let meses = gruposPorMes.keys.sorted(by: >).map { numeroMes in
@@ -104,11 +111,13 @@ final class RelatorioViewModel: ObservableObject {
                 let nomeMes = formatador.monthSymbols[numeroMes - 1]
                     .capitalized
 
+                // Calcula o total financeiro do mês.
                 let totalCentavos = relatoriosDoMes.reduce(0) { total, relatorio in
 
                     total + relatorio.lancamentos.reduce(0) { subtotal, lancamento in
 
                         switch lancamento.tipo {
+
                         case "compra", "encargo":
                             return subtotal + lancamento.valorCentavos
 
@@ -127,7 +136,6 @@ final class RelatorioViewModel: ObservableObject {
                     quantidade: relatoriosDoMes.reduce(0) { total, relatorio in
                         total + relatorio.faturasPDF.count
                     },
-                    
                     valorTotalCentavos: totalCentavos
                 )
             }

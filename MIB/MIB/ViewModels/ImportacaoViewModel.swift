@@ -231,17 +231,86 @@
                     return
                 }
                 
-                let dataFormatada = Date.now.formatted(
-                    .dateTime.month().year()
+                // Reúne os períodos identificados nas faturas.
+                let periodosIdentificados = processamentos.compactMap {
+                    $0.periodoIdentificado
+                }
+
+                // Remove períodos repetidos.
+                let periodosDistintos = Set(
+                    periodosIdentificados.map {
+                        "\($0.ano)-\($0.mes)"
+                    }
                 )
 
+                // Impede a consolidação de períodos diferentes.
+                guard periodosDistintos.count <= 1 else {
+                    throw ErroRelatorio.periodosDivergentes
+                }
+
+                // Define o período de referência do relatório.
+                let calendario = Calendar.current
+                let dataAtual = Date.now
+
+                var mesReferencia = calendario.component(.month, from: dataAtual)
+                var anoReferencia = calendario.component(.year, from: dataAtual)
+
+                var periodoProvisorio = true
+
+                if let periodo = periodosIdentificados.first {
+                    mesReferencia = periodo.mes
+                    anoReferencia = periodo.ano
+
+                    // Será provisório se alguma fatura não tiver
+                    // seu período identificado.
+                    periodoProvisorio =
+                        periodosIdentificados.count != processamentos.count
+                }
+
+                // Preserva o período original durante a edição.
+                if let relatorioEmEdicao,
+                   (1...12).contains(relatorioEmEdicao.mesReferencia),
+                   relatorioEmEdicao.anoReferencia > 0 {
+
+                    // Evita adicionar uma fatura de outro período.
+                    if let periodo = periodosIdentificados.first,
+                       (periodo.mes != relatorioEmEdicao.mesReferencia ||
+                        periodo.ano != relatorioEmEdicao.anoReferencia) {
+
+                        throw ErroRelatorio.periodosDivergentes
+                    }
+
+                    mesReferencia = relatorioEmEdicao.mesReferencia
+                    anoReferencia = relatorioEmEdicao.anoReferencia
+
+                    periodoProvisorio =
+                        relatorioEmEdicao.periodoProvisorio ||
+                        periodosIdentificados.count != processamentos.count
+                }
+
+                // Gera o nome a partir do período de referência.
+                let formatador = DateFormatter()
+                formatador.locale = Locale(identifier: "pt_BR")
+
+                let nomeMes = formatador.monthSymbols[mesReferencia - 1]
+
                 let nomeRelatorio = relatorioEmEdicao?.nome
-                    ?? "Relatório de \(dataFormatada)"
+                    ?? "Relatório de \(nomeMes) de \(anoReferencia)"
 
                 relatorioTemporario = RelatorioTemporario(
                     nome: nomeRelatorio,
+                    mesReferencia: mesReferencia,
+                    anoReferencia: anoReferencia,
                     lancamentos: lancamentos
                 )
+
+                relatorioTemporario?.periodoProvisorio = periodoProvisorio
+
+                print("===== PERÍODO DO RELATÓRIO =====")
+                print("Mês: \(mesReferencia)")
+                print("Ano: \(anoReferencia)")
+                print("Provisório: \(periodoProvisorio)")
+
                 
                 mensagem = "Análise concluída. Revise os gastos."
                 etapa = .revisao
@@ -359,6 +428,11 @@
                     faturasPDF: registrosPDF,
                     contexto: contexto
                 )
+                relatorioEmEdicao.mesReferencia = temporario.mesReferencia
+                relatorioEmEdicao.anoReferencia = temporario.anoReferencia
+                relatorioEmEdicao.periodoProvisorio = temporario.periodoProvisorio
+
+                try contexto.save()
 
             } else {
 
@@ -368,6 +442,9 @@
                     lancamentos: lancamentos,
                     faturasPDF: registrosPDF
                 )
+                relatorio.mesReferencia = temporario.mesReferencia
+                relatorio.anoReferencia = temporario.anoReferencia
+                relatorio.periodoProvisorio = temporario.periodoProvisorio
 
                 try relatorioRepository.salvar(
                     relatorio,
@@ -545,6 +622,7 @@
         enum ErroRelatorio: LocalizedError {
             case valorInvalido(String, String)
             case faturaNaoConciliada(String)
+            case periodosDivergentes
             
             var errorDescription: String? {
                 switch self {
@@ -554,6 +632,9 @@
                     
                 case .faturaNaoConciliada(let arquivo):
                     return "A fatura \(arquivo) apresenta divergências financeiras e precisa ser revisada."
+                    
+                case .periodosDivergentes:
+                    return "As faturas apresentam períodos de referência diferentes. Verifique os documentos antes de gerar o relatório."
                 }
             }
         }
