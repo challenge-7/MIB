@@ -69,7 +69,6 @@ struct RevisaoDespesasView: View {
                                     valor: formatarValor(lancamento.valorCentavos),
                                     estabelecimento: lancamento.descricao,
                                     data: lancamento.data,
-                                    nomeIcone: "creditcard",
 
                                     categoria: Binding(
                                         get: {

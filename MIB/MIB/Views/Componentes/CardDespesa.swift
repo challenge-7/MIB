@@ -12,7 +12,6 @@ struct CardDespesa: View {
     let valor: String
     let estabelecimento: String
     let data: String
-    let nomeIcone: String
 
     @Binding var categoria: String
 
@@ -32,7 +31,7 @@ struct CardDespesa: View {
 
         HStack(spacing: 12) {
 
-            Image(systemName: nomeIcone)
+            Image(systemName: IconeCategoria.nome(para: categoria))
                 .font(.system(size: 26, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 55, height: 55)
@@ -111,7 +110,6 @@ struct CardDespesa: View {
         valor: "R$ 1.890,60",
         estabelecimento: "Osnir",
         data: "04/01/2026",
-        nomeIcone: "fork.knife",
         categoria: $categoria
     )
     .padding()

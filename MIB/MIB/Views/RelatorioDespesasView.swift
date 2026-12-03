@@ -113,12 +113,12 @@ struct RelatorioDespesasView: View {
                                 CardCategoriaRelatorio(
                                     categoria: categoria,
                                     valorTotal: formatarValor(totalCategoria),
-                                    nomeIcone: "creditcard",
+                                    nomeIcone: IconeCategoria.nome(para: categoria),
                                     despesas: despesas.map { lancamento in
                                         
                                             .init(
                                                 valor: formatarValor(lancamento.valorCentavos),
-                                                banco: lancamento.nomeArquivoOrigem,
+                                                banco: nomeBanco(para: lancamento.nomeArquivoOrigem),
                                                 estabelecimento: lancamento.descricao,
                                                 data: lancamento.data
                                             )
@@ -243,6 +243,25 @@ struct RelatorioDespesasView: View {
         }
     }
     
+    // MARK: - Identificação do banco
+
+    private func nomeBanco(para nomeArquivo: String) -> String {
+
+        if let relatorioSalvo,
+           let fatura = relatorioSalvo.faturasPDF.first(where: {
+               $0.nomeArquivo == nomeArquivo
+           }) {
+            return fatura.banco
+        }
+
+        if let fatura = viewModel.faturas.first(where: {
+            $0.nomeArquivo == nomeArquivo
+        }) {
+            return fatura.banco
+        }
+
+        return "Não identificado"
+    }
 
     // MARK: - Formatação
 
