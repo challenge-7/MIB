@@ -42,7 +42,7 @@ enum IdentificadorTotais {
         _ linhas: [LinhaPagina]
     ) -> Decimal? {
 
-        let padrao = #"REPASSE\s+DE\s+IOF.*?(\d{1,3}(?:\\.\d{3})\*,\d{2}|\d+,\d{2})\s\*$"#
+        let padrao = #"REPASSE\s+DE\s+IOF.*?(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})\s*$"#
 
         guard let regex = try? NSRegularExpression(
             pattern: padrao
@@ -118,9 +118,9 @@ enum IdentificadorTotais {
         _ linhas: [LinhaPagina]
     ) -> Decimal? {
 
-        let padraoPrincipal = #"^(?:TOTAL\s+DOS\s+LANCAMENTOS\s+ATUAIS|TOTAL\s+DA\s+SUA\s+FATURA|TOTAL\s+DA\s+FATURA|VALOR\s+TOTAL\s+DA\s+FATURA|FATURA\s+ATUAL|SUBTOTAL\s+DE\s+COMPRAS\s+E\s+ESTORNOS)\s+(?:R\\$\s\*)?((?:\d{1,3}(?:\\.\d{3})\*|\d+),\d{2})$"#
+        let padraoPrincipal = #"^(?:TOTAL\s+DOS\s+LANCAMENTOS\s+ATUAIS|TOTAL\s+DA\s+SUA\s+FATURA|TOTAL\s+DA\s+FATURA|VALOR\s+TOTAL\s+DA\s+FATURA|FATURA\s+ATUAL|SUBTOTAL\s+DE\s+COMPRAS\s+E\s+ESTORNOS)\s+(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})*|\d+),\d{2})$"#
 
-        let padraoAlternativo = #"^TOTAL\s+A\s+PAGAR\s+(?:R\\$\s\*)?((?:\d{1,3}(?:\\.\d{3})\*|\d+),\d{2})$"#
+        let padraoAlternativo = #"^TOTAL\s+A\s+PAGAR\s+(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})*|\d+),\d{2})$"#
 
         guard let regexPrincipal = try? NSRegularExpression(
             pattern: padraoPrincipal
@@ -173,7 +173,7 @@ enum IdentificadorTotais {
             }
         }
 
-        let padraoValorInicial = #"^R\\$\s\*((?:\d{1,3}(?:\\.\d{3})\*|\d+),\d{2})(?=\D|$)"#
+        let padraoValorInicial = #"^R\$\s*((?:\d{1,3}(?:\.\d{3})*|\d+),\d{2})(?=\D|$)"#
 
         if let regexValor = try? NSRegularExpression(
             pattern: padraoValorInicial
