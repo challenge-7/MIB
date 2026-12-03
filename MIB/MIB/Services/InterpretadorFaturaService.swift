@@ -220,6 +220,34 @@ struct InterpretadorFaturaService {
 
         Nomes pessoais, descrições desconhecidas ou
         estabelecimentos sem atividade comercial identificável.
+        
+        REGRA PARA DESCRIÇÕES COM NOMES DE PESSOAS:
+
+        Quando a descrição de uma transação aparentar ser apenas
+        o nome de uma pessoa física, sem indicação clara de um
+        estabelecimento comercial, produto ou serviço, classifique
+        a transação na categoria "Outros".
+
+        Não tente deduzir a finalidade da transação com base
+        no nome da pessoa.
+
+        Exemplos:
+        - "MARIANA FRACA" → Outros
+        - "JOAO SILVA" → Outros
+        - "MARIA OLIVEIRA" → Outros
+
+        IMPORTANTE:
+        Não aplique essa regra automaticamente a estabelecimentos
+        que possuem nomes próprios.
+
+        Exemplos:
+        - "RESTAURANTE DONA MARIA" → Alimentação
+        - "LOJA JOAO E MARIA" → Compras
+
+        Quando não houver informações suficientes para determinar
+        a finalidade de uma transação, utilize "Outros" em vez
+        de escolher uma categoria por suposição.
+
 
         REGRAS:
 

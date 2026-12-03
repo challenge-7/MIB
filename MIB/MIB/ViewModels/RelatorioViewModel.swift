@@ -29,11 +29,35 @@ final class RelatorioViewModel: ObservableObject {
             $0.tipo == "encargo"
         }
     }
-    var comprasPorCategoria: [String: [LancamentoTemporario]] {
-        Dictionary(grouping: compras) {
-            $0.categoria
+    
+    var estornos: [LancamentoTemporario] {
+        lancamentos.filter {
+            $0.tipo == "estorno"
         }
     }
+    
+    var totalEstornosCentavos: Int {
+        estornos.reduce(0) { total, estorno in
+            total + abs(estorno.valorCentavos)
+        }
+    }
+    
+    var comprasPorCategoria: [String: [LancamentoTemporario]] {
+
+        let lancamentosExibidos = lancamentos.filter {
+            $0.tipo == "compra" || $0.tipo == "estorno"
+        }
+
+        return Dictionary(grouping: lancamentosExibidos) { lancamento in
+
+            if lancamento.tipo == "estorno" {
+                return "Estornos"
+            }
+
+            return lancamento.categoria
+        }
+    }
+    
     var totalEncargosCentavos: Int {
         encargos.reduce(0) { total, encargo in
             total + encargo.valorCentavos
