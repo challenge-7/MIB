@@ -15,6 +15,7 @@ final class Relatorio {
     var dataCriacao: Date
     var mesReferencia: Int = 0
     var anoReferencia: Int = 0
+    var periodoProvisorio: Bool = false
 
     @Relationship(deleteRule: .cascade)
     var lancamentos: [Lancamento] = []

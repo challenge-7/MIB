@@ -35,7 +35,11 @@ struct ImportarFaturaView: View {
                             .padding(.top, 10)
                             .padding(.bottom, 12)
 
-                        Text("Criar relatório")
+                        Text(
+                            viewModel.relatorioEmEdicao != nil
+                                ? "Editar relatório"
+                                : "Criar relatório"
+                        )
                             .font(.codecExtraBold(size: 28))
                             .foregroundStyle(Color("titulosSubTitulos"))
                             .padding(.bottom, 12)

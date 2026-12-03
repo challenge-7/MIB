@@ -14,10 +14,42 @@ struct RelatorioDespesasView: View {
 
     @ObservedObject var viewModel: ImportacaoViewModel
     @ObservedObject var relatorioViewModel: RelatorioViewModel
-
+    
+    var relatorioSalvo: Relatorio? = nil
+    var onEditar: () -> Void = {}
+    var onExcluir: () -> Void = {}
+    
     var onSalvar: () -> Void = {}
 
     @State private var erroSalvamento: String?
+    @State private var mostrarConfirmacaoExclusao = false
+    
+    private var periodoFormatado: String {
+
+        let mes = relatorioSalvo?.mesReferencia
+            ?? viewModel.relatorioTemporario?.mesReferencia
+
+        let ano = relatorioSalvo?.anoReferencia
+            ?? viewModel.relatorioTemporario?.anoReferencia
+
+        guard let mes, let ano,
+              (1...12).contains(mes),
+              ano > 0 else {
+            return "PERÍODO NÃO IDENTIFICADO"
+        }
+
+        let formatador = DateFormatter()
+        formatador.locale = Locale(identifier: "pt_BR")
+
+        let nomeMes = formatador.monthSymbols[mes - 1]
+
+        return "\(nomeMes.uppercased()) \(ano)"
+    }
+    private var periodoProvisorio: Bool {
+        relatorioSalvo?.periodoProvisorio
+            ?? viewModel.relatorioTemporario?.periodoProvisorio
+            ?? false
+    }
 
     var body: some View {
 
@@ -27,33 +59,28 @@ struct RelatorioDespesasView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-
+                
                 ScrollView(showsIndicators: false) {
-
+                    
                     VStack(alignment: .leading, spacing: 0) {
-
+                        
+                        
                         // MARK: - Cabeçalho
 
-                        HStack {
+                        CabecalhoRelatorioDespesas(
+                            periodo: periodoFormatado,
+                            periodoProvisorio: periodoProvisorio,
+                            mostrarMenu: relatorioSalvo != nil,
+                            onEditar: onEditar,
+                            onExcluir: {
+                                mostrarConfirmacaoExclusao = true
+                            }
+                        )
 
-                            BotaoVoltar()
-
-                            Spacer()
-                        }
-                        .padding(.bottom, 16)
-
-                        Text("Relatório das despesas")
-                            .font(.codecExtraBold(size: 28))
-                            .foregroundStyle(Color("titulosSubTitulos"))
-                            .padding(.bottom, 12)
-
-                        Text("JANEIRO 2026")
-                            .font(.soraRegular(size: 18))
-                            .foregroundStyle(Color("titulosSubTitulos"))
-                            .padding(.bottom, 32)
-
+                        
+                        
                         // MARK: - Valor total
-
+                        
                         CardValorTotalFatura(
                             valorTotal: formatarValor(
                                 relatorioViewModel.totalFaturaCentavos
@@ -61,46 +88,46 @@ struct RelatorioDespesasView: View {
                             quantidadeLancamentos: relatorioViewModel.lancamentos.count
                         )
                         .padding(.bottom, 24)
-
+                        
                         // MARK: - Despesas por categoria
-
+                        
                         Text("Despesas por categoria")
                             .font(.codecExtraBold(size: 20))
                             .foregroundStyle(Color("titulosSubTitulos"))
                             .padding(.bottom, 24)
-
+                        
                         VStack(spacing: 20) {
-
+                            
                             ForEach(
                                 relatorioViewModel.comprasPorCategoria.keys.sorted(),
                                 id: \.self
                             ) { categoria in
-
+                                
                                 let despesas =
-                                    relatorioViewModel.comprasPorCategoria[categoria] ?? []
-
+                                relatorioViewModel.comprasPorCategoria[categoria] ?? []
+                                
                                 let totalCategoria = despesas.reduce(0) {
                                     $0 + $1.valorCentavos
                                 }
-
+                                
                                 CardCategoriaRelatorio(
                                     categoria: categoria,
                                     valorTotal: formatarValor(totalCategoria),
                                     nomeIcone: "creditcard",
                                     despesas: despesas.map { lancamento in
-
-                                        .init(
-                                            valor: formatarValor(lancamento.valorCentavos),
-                                            banco: lancamento.nomeArquivoOrigem,
-                                            estabelecimento: lancamento.descricao,
-                                            data: lancamento.data
-                                        )
+                                        
+                                            .init(
+                                                valor: formatarValor(lancamento.valorCentavos),
+                                                banco: lancamento.nomeArquivoOrigem,
+                                                estabelecimento: lancamento.descricao,
+                                                data: lancamento.data
+                                            )
                                     }
                                 )
                             }
-
+                            
                             // MARK: - Encargos financeiros
-
+                            
                             CardEncargosRelatorio(
                                 encargos: relatorioViewModel.encargos,
                                 totalCentavos: relatorioViewModel.totalEncargosCentavos
@@ -111,49 +138,69 @@ struct RelatorioDespesasView: View {
                     .padding(.top, 24)
                     .padding(.bottom, 24)
                 }
-
+                
                 // MARK: - Salvamento
-
-                BotaoPrincipal(titulo: "Salvar relatório") {
-
-                    do {
-
-                        guard viewModel.etapa == .previa,
-                              viewModel.relatorioTemporario != nil else {
-
-                            erroSalvamento = "Não existe um relatório pronto para salvar."
-                            return
+                if relatorioSalvo == nil {
+                    BotaoPrincipal(titulo: "Salvar relatório") {
+                        
+                        do {
+                            
+                            guard viewModel.etapa == .previa,
+                                  viewModel.relatorioTemporario != nil else {
+                                
+                                erroSalvamento = "Não existe um relatório pronto para salvar."
+                                return
+                            }
+                            
+                            try viewModel.concluirRelatorio(
+                                contexto: contexto
+                            )
+                            
+                            onSalvar()
+                            
+                        } catch {
+                            
+                            erroSalvamento = error.localizedDescription
                         }
-
-                        try viewModel.concluirRelatorio(
-                            contexto: contexto
-                        )
-
-                        onSalvar()
-
-                    } catch {
-
-                        erroSalvamento = error.localizedDescription
                     }
+                    .padding(.horizontal, 40)
+                    .padding(.top, 12)
+                    .padding(.bottom, 15)
                 }
-                .padding(.horizontal, 40)
-                .padding(.top, 12)
-                .padding(.bottom, 15)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
 
         // MARK: - Carregamento dos dados
-
         .onAppear {
 
-            if let relatorio = viewModel.relatorioTemporario {
+            if let relatorioSalvo {
 
+                // Converte os lançamentos persistidos para o modelo
+                // utilizado na apresentação das despesas.
+                let lancamentos = relatorioSalvo.lancamentos.map { item in
+
+                    LancamentoTemporario(
+                        data: item.data,
+                        descricao: item.descricao,
+                        valorCentavos: item.valorCentavos,
+                        tipo: item.tipo,
+                        categoria: item.categoria,
+                        nomeArquivoOrigem: item.nomeArquivoOrigem
+                    )
+                }
+
+                relatorioViewModel.carregarLancamentos(lancamentos)
+
+            } else if let relatorio = viewModel.relatorioTemporario {
+
+                // Mantém o fluxo original da prévia.
                 relatorioViewModel.carregarLancamentos(
                     relatorio.lancamentos
                 )
             }
         }
+
 
         // MARK: - Tratamento de erros
 
@@ -179,7 +226,23 @@ struct RelatorioDespesasView: View {
 
             Text(erroSalvamento ?? "")
         }
+        .alert(
+            "Excluir relatório?",
+            isPresented: $mostrarConfirmacaoExclusao
+        ) {
+            Button("Cancelar", role: .cancel) {}
+
+            Button("Excluir", role: .destructive) {
+                onExcluir()
+            }
+
+        } message: {
+            Text(
+                "Esta ação excluirá permanentemente o relatório e suas faturas. Não será possível desfazê-la."
+            )
+        }
     }
+    
 
     // MARK: - Formatação
 
