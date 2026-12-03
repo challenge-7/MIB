@@ -19,6 +19,8 @@ final class FaturaPDF {
     var dadosPDF: Data
 
     var dataImportacao: Date
+    
+    var banco: String = "Não identificado"
 
     init(
         id: UUID = UUID(),
