@@ -13,6 +13,46 @@ import Combine
 final class RelatorioViewModel: ObservableObject {
 
     @Published var mensagemErro: String?
+    @Published private(set) var lancamentos: [LancamentoTemporario] = []
+
+    func carregarLancamentos(_ novosLancamentos: [LancamentoTemporario]) {
+        lancamentos = novosLancamentos
+    }
+    var compras: [LancamentoTemporario] {
+        lancamentos.filter {
+            $0.tipo == "compra"
+        }
+    }
+
+    var encargos: [LancamentoTemporario] {
+        lancamentos.filter {
+            $0.tipo == "encargo"
+        }
+    }
+    var comprasPorCategoria: [String: [LancamentoTemporario]] {
+        Dictionary(grouping: compras) {
+            $0.categoria
+        }
+    }
+    var totalEncargosCentavos: Int {
+        encargos.reduce(0) { total, encargo in
+            total + encargo.valorCentavos
+        }
+    }
+    var totalFaturaCentavos: Int {
+        lancamentos.reduce(0) { total, lancamento in
+            switch lancamento.tipo {
+            case "compra", "encargo":
+                return total + lancamento.valorCentavos
+
+            case "estorno":
+                return total - abs(lancamento.valorCentavos)
+
+            default:
+                return total
+            }
+        }
+    }
 
     private let repository = RelatorioRepository()
 
@@ -38,4 +78,79 @@ final class RelatorioViewModel: ObservableObject {
             return false
         }
     }
+    func agruparHistorico(_ relatorios: [Relatorio]) -> [AnoHistorico] {
+
+        let calendario = Calendar.current
+
+        let gruposPorAno = Dictionary(grouping: relatorios) {
+            calendario.component(.year, from: $0.dataCriacao)
+        }
+
+        return gruposPorAno.keys.sorted(by: >).map { ano in
+
+            let relatoriosDoAno = gruposPorAno[ano] ?? []
+
+            let gruposPorMes = Dictionary(grouping: relatoriosDoAno) {
+                calendario.component(.month, from: $0.dataCriacao)
+            }
+
+            let meses = gruposPorMes.keys.sorted(by: >).map { numeroMes in
+
+                let relatoriosDoMes = gruposPorMes[numeroMes] ?? []
+
+                let formatador = DateFormatter()
+                formatador.locale = Locale(identifier: "pt_BR")
+
+                let nomeMes = formatador.monthSymbols[numeroMes - 1]
+                    .capitalized
+
+                let totalCentavos = relatoriosDoMes.reduce(0) { total, relatorio in
+
+                    total + relatorio.lancamentos.reduce(0) { subtotal, lancamento in
+
+                        switch lancamento.tipo {
+                        case "compra", "encargo":
+                            return subtotal + lancamento.valorCentavos
+
+                        case "estorno":
+                            return subtotal - abs(lancamento.valorCentavos)
+
+                        default:
+                            return subtotal
+                        }
+                    }
+                }
+
+                return MesHistorico(
+                    numero: numeroMes,
+                    nome: nomeMes,
+                    quantidade: relatoriosDoMes.reduce(0) { total, relatorio in
+                        total + relatorio.faturasPDF.count
+                    },
+                    
+                    valorTotalCentavos: totalCentavos
+                )
+            }
+
+            return AnoHistorico(
+                ano: ano,
+                meses: meses
+            )
+        }
+    }
+}
+struct MesHistorico: Identifiable {
+    let numero: Int
+    let nome: String
+    let quantidade: Int
+    let valorTotalCentavos: Int
+
+    var id: Int { numero }
+}
+
+struct AnoHistorico: Identifiable {
+    let ano: Int
+    let meses: [MesHistorico]
+
+    var id: Int { ano }
 }

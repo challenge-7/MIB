@@ -48,9 +48,9 @@ struct CardDespesa: View {
                     .minimumScaleFactor(0.8)
 
                 Text(estabelecimento)
-                    .font(.codecRegular(size: 12))
+                    .font(.soraRegular(size: 11))
                     .foregroundStyle(.primaria)
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
 
             Spacer(minLength: 4)

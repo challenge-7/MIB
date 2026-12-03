@@ -43,6 +43,8 @@
 
             do {
                 for url in urls {
+                    print("===== PDF IMPORTADO =====")
+                    print("Nome: \(url.lastPathComponent)")
 
                     // Lê os bytes do PDF diretamente para a memória.
                     let dadosPDF = try ArmazenamentoPDFService
@@ -159,9 +161,15 @@
                         .filter { $0.tipo == .compra }
                         .map(\.candidato)
                     
+                    print("===== INICIANDO CATEGORIZAÇÃO COM IA =====")
+                    print("Quantidade de compras: \(compras.count)")
+
                     let categorias = try await interpretador.categorizar(
                         compras
                     )
+                    
+                    print("===== CATEGORIZAÇÃO COM IA CONCLUÍDA =====")
+                    print("Categorias recebidas: \(categorias.count)")
                     
                     guard categorias.count == compras.count else {
                         throw ErroInterpretacao.respostaInvalida
@@ -385,19 +393,13 @@
                 
                 erroSalvamento = nil
                 
-                print("===== INICIANDO SALVAMENTO =====")
                 
                 do {
                     try concluirRelatorio(contexto: contexto)
                     
-                    print("===== SALVAMENTO CONCLUÍDO =====")
                     
                 } catch {
                     erroSalvamento = error.localizedDescription
-                    
-                    print("===== ERRO NO SALVAMENTO =====")
-                    print("Erro: \(error)")
-                    print("Descrição: \(error.localizedDescription)")
                 }
             }
             

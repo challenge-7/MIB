@@ -9,19 +9,21 @@ import SwiftUI
 
 struct CardFaturaAdicionada: View {
 
-    let arquivos: [String]
+    let arquivos: [FaturaImportada]
+
+    var onRemover: (UUID) -> Void = { _ in }
 
     var body: some View {
 
         VStack(alignment: .leading, spacing: 22) {
 
-            Text("Fatura adicionada")
+            Text("Fatura(s) adicionada(s)")
                 .font(.codecExtraBold(size: 16))
                 .foregroundStyle(.primary)
 
             VStack(spacing: 22) {
 
-                ForEach(arquivos, id: \.self) { arquivo in
+                ForEach(arquivos) { arquivo in
 
                     HStack(spacing: 14) {
 
@@ -31,10 +33,10 @@ struct CardFaturaAdicionada: View {
 
                         VStack(alignment: .leading, spacing: 8) {
 
-                            Text(arquivo)
-                                .font(.codecBold(size: 16))
+                            Text(arquivo.nomeArquivo)
+                                .font(.soraBold(size: 14))
                                 .foregroundStyle(.primary)
-                                .lineLimit(1)
+                                .lineLimit(2)
 
                             Text("PDF | Documento selecionado")
                                 .font(.codecRegular(size: 14))
@@ -44,9 +46,15 @@ struct CardFaturaAdicionada: View {
 
                         Spacer(minLength: 4)
 
-                        Image(systemName: "trash.fill")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(.red)
+                        Button(role: .destructive) {
+                            onRemover(arquivo.id)
+                        } label: {
+                            Image(systemName: "trash.fill")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(.red)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remover \(arquivo.nomeArquivo)")
                     }
                 }
             }
@@ -61,23 +69,3 @@ struct CardFaturaAdicionada: View {
         }
     }
 }
-
-#Preview {
-    VStack(spacing: 20) {
-
-        CardFaturaAdicionada(
-            arquivos: [
-                "Fatura_Novembro.PDF",
-                "Fatura_Dezembro.PDF"
-            ]
-        )
-
-        CardFaturaAdicionada(
-            arquivos: [
-                "Fatura_Janeiro.PDF"
-            ]
-        )
-    }
-    .padding()
-}
-
