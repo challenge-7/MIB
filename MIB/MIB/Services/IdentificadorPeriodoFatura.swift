@@ -1,0 +1,112 @@
+//
+//  IdentificadorPeriodoFatura.swift
+//  MIB
+//
+//  Created by Gabriel Groppo on 03/12/26.
+//
+
+import Foundation
+
+struct PeriodoFatura: Equatable {
+    let mes: Int
+    let ano: Int
+}
+
+enum IdentificadorPeriodoFatura {
+
+    static func identificar(
+        _ linhas: [LinhaPagina]
+    ) -> PeriodoFatura? {
+
+        let nomesMeses = [
+            "JANEIRO": 1,
+            "FEVEREIRO": 2,
+            "MARCO": 3,
+            "ABRIL": 4,
+            "MAIO": 5,
+            "JUNHO": 6,
+            "JULHO": 7,
+            "AGOSTO": 8,
+            "SETEMBRO": 9,
+            "OUTUBRO": 10,
+            "NOVEMBRO": 11,
+            "DEZEMBRO": 12
+        ]
+
+        let padraoNumerico =
+            #"(?:MES\s+DE\s+REFERENCIA|REFERENCIA|FATURA\s+(?:DE|DO\s+MES\s+DE))\s*:?\s*(0?[1-9]|1[0-2])\s*/\s*(20\d{2})"#
+
+        let padraoExtenso =
+            #"(?:MES\s+DE\s+REFERENCIA|REFERENCIA|FATURA\s+(?:DE|DO\s+MES\s+DE))\s*:?\s*([A-Z]+)\s*(?:DE|/|\s)\s*(20\d{2})"#
+
+        guard
+            let regexNumerico = try? NSRegularExpression(
+                pattern: padraoNumerico
+            ),
+            let regexExtenso = try? NSRegularExpression(
+                pattern: padraoExtenso
+            )
+        else {
+            return nil
+        }
+
+        for linha in linhas {
+
+            let texto = linha.texto.normalizado
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+
+            let intervalo = NSRange(
+                texto.startIndex..<texto.endIndex,
+                in: texto
+            )
+
+            if let resultado = regexNumerico.firstMatch(
+                in: texto,
+                range: intervalo
+            ),
+            let mesTexto = capturar(1, resultado, texto),
+            let anoTexto = capturar(2, resultado, texto),
+            let mes = Int(mesTexto),
+            let ano = Int(anoTexto) {
+
+                return PeriodoFatura(
+                    mes: mes,
+                    ano: ano
+                )
+            }
+
+            if let resultado = regexExtenso.firstMatch(
+                in: texto,
+                range: intervalo
+            ),
+            let nomeMes = capturar(1, resultado, texto),
+            let anoTexto = capturar(2, resultado, texto),
+            let mes = nomesMeses[nomeMes],
+            let ano = Int(anoTexto) {
+
+                return PeriodoFatura(
+                    mes: mes,
+                    ano: ano
+                )
+            }
+        }
+
+        return nil
+    }
+
+    private static func capturar(
+        _ grupo: Int,
+        _ resultado: NSTextCheckingResult,
+        _ texto: String
+    ) -> String? {
+
+        guard let intervalo = Range(
+            resultado.range(at: grupo),
+            in: texto
+        ) else {
+            return nil
+        }
+
+        return String(texto[intervalo])
+    }
+}

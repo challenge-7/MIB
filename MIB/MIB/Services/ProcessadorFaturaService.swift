@@ -51,28 +51,7 @@ struct ProcessadorFaturaService {
             let linhas = ReconstrutorLinhas.reconstruir(
                 fragmentos,
                 pagina: pagina
-            )
-
-            // Diagnóstico temporário de identificação do total
-            for (indice, linha) in linhas.enumerated() {
-
-                let texto = linha.texto.normalizado
-
-                if texto.contains("VALOR TOTAL") ||
-                   texto.contains("2.390,18") {
-
-                    print("===== TOTAL DA FATURA =====")
-
-                    let inicio = max(0, indice - 2)
-                    let fim = min(linhas.count - 1, indice + 2)
-
-                    for posicao in inicio...fim {
-                        print(linhas[posicao].texto)
-                    }
-
-                    print("==========================")
-                }
-            }
+           )
 
             // Reúne as linhas de todas as páginas
             linhasDaFatura.append(contentsOf: linhas)
