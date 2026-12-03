@@ -105,7 +105,8 @@ struct ProcessadorFaturaServiceTests {
             try? FileManager.default.removeItem(at: url)
         }
 
-        return try sut.processar(url: url)
+        let dados = try Data(contentsOf: url)
+        return try sut.processar(dadosPDF: dados)
     }
 
     /// URL de um arquivo que não existe.
@@ -118,16 +119,16 @@ struct ProcessadorFaturaServiceTests {
 
     // MARK: - Validação do PDF
 
-    @Test("Lança erro quando o arquivo PDF não existe")
-    func processarArquivoInexistente() {
+    @Test("Lança erro quando os dados não são um PDF válido")
+    func processarDadosInvalidos() {
 
         #expect(
             throws: ErroLeituraPDF.documentoInvalido
         ) {
-            try sut.processar(url: urlInexistente)
+            try sut.processar(dadosPDF: Data("não é um PDF".utf8))
         }
     }
-
+    
     // MARK: - Identificação de lançamentos
 
     @Test("Identifica compras e calcula o total da fatura")
