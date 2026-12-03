@@ -1,4 +1,3 @@
-
 name: Testes automatizados MIB
 
 on:
@@ -20,14 +19,41 @@ concurrency:
 jobs:
   testes:
     name: Executar testes iOS
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 40
+    permissions:
+      contents: read
 
     steps:
       - name: Baixar código do repositório
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      - name: Selecionar Xcode 27.2 ou superior
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          XCODE_APP="$(ls -d /Applications/Xcode_27.*.app 2>/dev/null \
+            | grep -viE 'beta|release_candidate|_rc' \
+            | sort -V | tail -n 1 || true)"
+
+          if [ -z "$XCODE_APP" ]; then
+            echo "ERRO: nenhum Xcode 27.x estável encontrado no runner."
+            ls -d /Applications/Xcode*.app || true
+            exit 1
+          fi
+
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+
+          VERSAO="$(xcodebuild -version | awk '/^Xcode/ {print $2}')"
+          echo "Xcode selecionado: $VERSAO"
+
+          if [ "$(printf '%s\n' "27.2" "$VERSAO" | sort -V | head -n 1)" != "27.2" ]; then
+            echo "ERRO: o projeto usa project.xcproj e exige Xcode 27.2 ou superior (encontrado: $VERSAO)."
+            exit 1
+          fi
 
       - name: Verificar versão do Xcode
         run: xcodebuild -version
@@ -38,12 +64,12 @@ jobs:
           set -euo pipefail
 
           PROJECT_PATH="$(find . -maxdepth 5 -type d -name '*.xcodeproj' -prune -print -quit)"
-          WORKSPACE_PATH="$(find . -maxdepth 5 -type d -name '*.xcworkspace' -prune -print -quit)"
+          WORKSPACE_PATH="$(find . -maxdepth 5 -type d -name '*.xcworkspace' -not -path '*.xcodeproj/*' -prune -print -quit)"
 
           run_tests() {
             xcodebuild test "$@" \
               -scheme "MIB" \
-              -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' \
+              -destination 'platform=iOS Simulator,name=iPhone 17' \
               -derivedDataPath "$RUNNER_TEMP/DerivedData" \
               -parallel-testing-enabled NO \
               CODE_SIGNING_ALLOWED=NO
@@ -61,4 +87,3 @@ jobs:
             echo "ERRO: Nenhum projeto Xcode foi encontrado."
             exit 1
           fi
-
