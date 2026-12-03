@@ -113,7 +113,7 @@ struct RelatorioDespesasView: View {
                                 CardCategoriaRelatorio(
                                     categoria: categoria,
                                     valorTotal: formatarValor(totalCategoria),
-                                    nomeIcone: "creditcard",
+                                    nomeIcone: IconeCategoria.nome(para: categoria),
                                     despesas: despesas.map { lancamento in
                                         
                                             .init(
