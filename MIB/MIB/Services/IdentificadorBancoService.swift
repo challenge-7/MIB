@@ -162,30 +162,19 @@ struct IdentificadorBancoService {
     ///   do documento PDF. A identificação depende da capacidade do modelo
     ///   de reconhecer os elementos visuais presentes na imagem.
     func identificarBanco(
-        no pdfURL: URL
+        dadosPDF: Data
     ) async throws -> String {
 
         guard disponivel else {
             throw ErroIdentificacaoBanco.modeloIndisponivel
         }
 
-        // Acessa o arquivo selecionado pelo usuário.
-
-        let acessoConcedido =
-            pdfURL.startAccessingSecurityScopedResource()
-
-        defer {
-            if acessoConcedido {
-                pdfURL.stopAccessingSecurityScopedResource()
-            }
-        }
-
         // Abre o documento.
 
-        guard let documento = PDFDocument(url: pdfURL) else {
+        guard let documento = PDFDocument(data: dadosPDF) else {
             throw ErroIdentificacaoBanco.pdfInvalido
         }
-
+        
         guard let primeiraPagina = documento.page(at: 0) else {
             throw ErroIdentificacaoBanco.pdfSemPaginas
         }

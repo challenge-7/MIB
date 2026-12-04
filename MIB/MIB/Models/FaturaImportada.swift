@@ -18,6 +18,8 @@ struct FaturaImportada: Identifiable {
     let dadosPDF: Data
 
     let idFaturaSalva: UUID?
+    
+    var banco: String = "Não identificado"
 
     init(
         nomeArquivo: String,

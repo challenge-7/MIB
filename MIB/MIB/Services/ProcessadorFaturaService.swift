@@ -33,7 +33,8 @@ struct MovimentacaoIdentificada {
 /// Reúne os resultados obtidos durante o processamento de uma fatura.
 ///
 /// A estrutura armazena as movimentações identificadas, os lançamentos
-/// atuais, as parcelas futuras e os valores utilizados na conciliação financeira.
+/// atuais, as parcelas futuras, os valores utilizados na conciliação
+/// financeira e o período de referência identificado no documento.
 ///
 /// É utilizada como modelo de retorno do `ProcessadorFaturaService`,
 /// disponibilizando os resultados organizados para as próximas etapas
@@ -47,6 +48,7 @@ struct MovimentacaoIdentificada {
 ///   - totalDeclarado: Total informado na fatura, quando identificado.
 ///   - totalCalculado: Total obtido pelo cálculo dos lançamentos atuais e do IOF.
 ///   - conciliada: Indica se o total calculado corresponde ao total declarado.
+///   - periodoIdentificado: Mês e ano de referência identificados na fatura, quando disponíveis.
 struct ResultadoProcessamentoFatura {
 
     /// Lista de movimentações financeiras identificadas e classificadas.
@@ -93,6 +95,19 @@ struct ResultadoProcessamentoFatura {
     /// Retorna `false` quando os valores são diferentes
     /// ou quando o total declarado não foi identificado.
     let conciliada: Bool
+
+    /// Período de referência identificado no documento PDF.
+    ///
+    /// Contém o mês e o ano identificados pelo `IdentificadorPeriodoFatura`.
+    ///
+    /// É opcional porque algumas faturas podem não apresentar
+    /// explicitamente seu período de referência ou utilizar
+    /// formatos ainda não reconhecidos pelo identificador.
+    ///
+    /// Quando o período não é encontrado, retorna `nil`.
+    /// A definição de um período provisório é responsabilidade
+    /// das etapas posteriores do aplicativo.
+    let periodoIdentificado: PeriodoFatura?
 }
 
 /// Serviço responsável por coordenar o processamento de uma fatura PDF.
@@ -107,8 +122,8 @@ struct ResultadoProcessamentoFatura {
 ///
 /// Em seguida, utiliza serviços especializados para reconstruir linhas,
 /// identificar lançamentos atuais, reconhecer parcelas futuras,
-/// localizar o IOF internacional, identificar o total declarado
-/// e realizar a conciliação financeira.
+/// localizar o IOF internacional, identificar o período de referência,
+/// identificar o total declarado e realizar a conciliação financeira.
 ///
 /// Ao final, classifica as movimentações identificadas e retorna
 /// um objeto `ResultadoProcessamentoFatura` com os dados organizados.
@@ -138,20 +153,22 @@ struct ProcessadorFaturaService {
     /// 7. Identifica e armazena separadamente as parcelas futuras.
     /// 8. Identifica o IOF internacional e verifica se ele já está
     ///    presente entre os lançamentos atuais da página.
-    /// 9. Identifica o total declarado considerando as linhas
-    ///    reunidas de todas as páginas.
-    /// 10. Calcula o total financeiro utilizando o `ConciliadorFatura`.
-    /// 11. Verifica se o total calculado corresponde ao total declarado.
-    /// 12. Classifica os lançamentos atuais utilizando
+    /// 9. Identifica o mês e o ano de referência da fatura
+    ///    utilizando o `IdentificadorPeriodoFatura`.
+    /// 10. Identifica o total declarado considerando as linhas
+    ///     reunidas de todas as páginas.
+    /// 11. Calcula o total financeiro utilizando o `ConciliadorFatura`.
+    /// 12. Verifica se o total calculado corresponde ao total declarado.
+    /// 13. Classifica os lançamentos atuais utilizando
     ///     o `ClassificadorMovimentacoes`.
-    /// 13. Adiciona os encargos identificados separadamente
+    /// 14. Adiciona os encargos identificados separadamente
     ///     e organiza o resultado final.
     ///
     /// - Parameter dadosPDF: Dados binários do documento PDF que será processado.
     ///
     /// - Returns: Um objeto `ResultadoProcessamentoFatura` contendo
-    ///   as movimentações identificadas, parcelas futuras, valores financeiros
-    ///   e resultado da conciliação.
+    ///   as movimentações identificadas, parcelas futuras, valores financeiros,
+    ///   resultado da conciliação e período de referência, quando identificado.
     ///
     /// - Throws:
     ///   - `ErroLeituraPDF.documentoInvalido` quando não é possível
@@ -165,6 +182,10 @@ struct ProcessadorFaturaService {
     ///
     /// - Note: Quando o total declarado não é identificado,
     ///   a propriedade `conciliada` recebe `false`.
+    ///
+    /// - Note: Quando o período de referência não é identificado,
+    ///   a propriedade `periodoIdentificado` recebe `nil`.
+    ///   Este serviço não define automaticamente um período provisório.
     ///
     /// - Note: A extração utilizada neste método trabalha com fragmentos
     ///   digitais do PDF, sem executar diretamente um processo de OCR.
@@ -245,6 +266,20 @@ struct ProcessadorFaturaService {
             }
         }
 
+        // Identifica o período de referência considerando todas as páginas
+
+        let periodoIdentificado = IdentificadorPeriodoFatura.identificar(
+            linhasDaFatura
+        )
+        if let periodo = periodoIdentificado {
+            print("===== PERÍODO IDENTIFICADO =====")
+            print("Mês: \(periodo.mes)")
+            print("Ano: \(periodo.ano)")
+        } else {
+            print("===== PERÍODO NÃO IDENTIFICADO =====")
+            print("Nenhuma referência de mês e ano encontrada na fatura.")
+        }
+
         // Identifica o total considerando todas as páginas
 
         let totalDeclarado = IdentificadorTotais
@@ -294,7 +329,8 @@ struct ProcessadorFaturaService {
             iofInternacional: totalIOF,
             totalDeclarado: totalDeclarado,
             totalCalculado: totalCalculado,
-            conciliada: conciliada
+            conciliada: conciliada,
+            periodoIdentificado: periodoIdentificado
         )
     }
 }

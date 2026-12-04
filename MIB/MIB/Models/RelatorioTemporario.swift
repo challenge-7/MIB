@@ -40,5 +40,23 @@ struct LancamentoTemporario: Identifiable {
 struct RelatorioTemporario {
 
     var nome: String
+
+    var mesReferencia: Int
+    var anoReferencia: Int
+
+    var periodoProvisorio: Bool = false
+
     var lancamentos: [LancamentoTemporario]
+
+    init(
+        nome: String,
+        mesReferencia: Int = Calendar.current.component(.month, from: .now),
+        anoReferencia: Int = Calendar.current.component(.year, from: .now),
+        lancamentos: [LancamentoTemporario]
+    ) {
+        self.nome = nome
+        self.mesReferencia = mesReferencia
+        self.anoReferencia = anoReferencia
+        self.lancamentos = lancamentos
+    }
 }
