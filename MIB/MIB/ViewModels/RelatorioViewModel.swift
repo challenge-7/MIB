@@ -14,6 +14,12 @@ final class RelatorioViewModel: ObservableObject {
 
     @Published var mensagemErro: String?
     @Published private(set) var lancamentos: [LancamentoTemporario] = []
+    @Published var anoSelecionado: Int?
+    @Published var mesSelecionado: Int?
+
+    var filtroAtivo: Bool {
+        anoSelecionado != nil || mesSelecionado != nil
+    }
 
     func carregarLancamentos(_ novosLancamentos: [LancamentoTemporario]) {
         lancamentos = novosLancamentos
@@ -103,14 +109,46 @@ final class RelatorioViewModel: ObservableObject {
         }
     }
     
+    // Anos existentes nos relatórios salvos.
+    func anosDisponiveis(_ relatorios: [Relatorio]) -> [Int] {
+        Set(periodosValidos(relatorios).map(\.anoReferencia))
+            .sorted(by: >)
+    }
+
+    // Meses existentes nos relatórios (do ano escolhido, se houver).
+    func mesesDisponiveis(_ relatorios: [Relatorio]) -> [Int] {
+        Set(
+            periodosValidos(relatorios)
+                .filter { anoSelecionado == nil || $0.anoReferencia == anoSelecionado }
+                .map(\.mesReferencia)
+        )
+        .sorted()
+    }
+
+    func nomeMes(_ numero: Int) -> String {
+        let formatador = DateFormatter()
+        formatador.locale = Locale(identifier: "pt_BR")
+        return formatador.monthSymbols[numero - 1].capitalized
+    }
+
+    private func periodosValidos(_ relatorios: [Relatorio]) -> [Relatorio] {
+        relatorios.filter {
+            (1...12).contains($0.mesReferencia) && $0.anoReferencia > 0
+        }
+    }
+
+    private func aplicarFiltro(_ relatorios: [Relatorio]) -> [Relatorio] {
+        periodosValidos(relatorios).filter {
+            (anoSelecionado == nil || $0.anoReferencia == anoSelecionado)
+                && (mesSelecionado == nil || $0.mesReferencia == mesSelecionado)
+        }
+    }
+    
     func agruparHistorico(_ relatorios: [Relatorio]) -> [AnoHistorico] {
 
         // Considera apenas relatórios com período válido.
-        let relatoriosValidos = relatorios.filter {
-            (1...12).contains($0.mesReferencia)
-                && $0.anoReferencia > 0
-        }
-
+        let relatoriosValidos = aplicarFiltro(relatorios)
+        
         // Agrupa os relatórios pelo ano de referência.
         let gruposPorAno = Dictionary(grouping: relatoriosValidos) {
             $0.anoReferencia

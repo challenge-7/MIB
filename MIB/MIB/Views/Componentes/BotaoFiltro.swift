@@ -7,20 +7,35 @@
 
 import SwiftUI
 
-struct BotaoFiltro: View {
+struct BotaoFiltro<Opcoes: View>: View {
+
+    var ativo: Bool = false
+    @ViewBuilder var opcoes: () -> Opcoes
 
     var body: some View {
-        Image(systemName: "line.3.horizontal.decrease")
-            .font(.system(size: 20, weight: .bold))
-            .foregroundStyle(.black)
-            .frame(width: 44, height: 44)
-            .background(Color.botaoIcone)
-            .clipShape(Circle())
+        Menu {
+            opcoes()
+        } label: {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(.black)
+                .frame(width: 44, height: 44)
+                .background(Color.botaoIcone)
+                .clipShape(Circle())
+                .overlay(alignment: .topTrailing) {
+                    if ativo {
+                        Circle()
+                            .fill(Color.accentColor)
+                            .frame(width: 12, height: 12)
+                    }
+                }
+        }
     }
 }
 
 #Preview {
-    BotaoFiltro()
-        .padding()
+    BotaoFiltro(ativo: true) {
+        Button("Opção") {}
+    }
+    .padding()
 }
-

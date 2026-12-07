@@ -50,7 +50,24 @@ struct RelatoriosView: View {
                             onAdicionar()
                         }
 
-                        BotaoFiltro()
+                        BotaoFiltro(ativo: viewModel.filtroAtivo) {
+
+                            Picker("Ano", selection: $viewModel.anoSelecionado) {
+                                Text("Todos os anos").tag(Int?.none)
+
+                                ForEach(viewModel.anosDisponiveis(relatorios), id: \.self) { ano in
+                                    Text(verbatim: String(ano)).tag(Int?.some(ano))
+                                }
+                            }
+
+                            Picker("Mês", selection: $viewModel.mesSelecionado) {
+                                Text("Todos os meses").tag(Int?.none)
+
+                                ForEach(viewModel.mesesDisponiveis(relatorios), id: \.self) { mes in
+                                    Text(viewModel.nomeMes(mes)).tag(Int?.some(mes))
+                                }
+                            }
+                        }
                     }
                     .padding(.top, 70)
 
@@ -121,3 +138,79 @@ struct RelatoriosView: View {
             inMemory: true
         )
 }
+//teste
+#Preview("Mock filtros ano/mês") {
+    RelatoriosView()
+        .modelContainer(RelatorioMock.container())
+}
+
+#if DEBUG
+@MainActor
+enum RelatorioMock {
+
+    static func container() -> ModelContainer {
+
+        let container = try! ModelContainer(
+            for: Relatorio.self, Lancamento.self, FaturaPDF.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+
+        let periodos: [(mes: Int, ano: Int, faturas: Int)] = [
+            (11, 2026, 2),
+            (3, 2026, 1),
+            (1, 2026, 1),
+            (12, 2025, 1),
+            (11, 2025, 3),
+            (10, 2025, 1)
+        ]
+
+        for periodo in periodos {
+
+            let relatorio = Relatorio(
+                nome: "Fatura \(periodo.mes)/\(periodo.ano)"
+            )
+
+            relatorio.mesReferencia = periodo.mes
+            relatorio.anoReferencia = periodo.ano
+
+            relatorio.lancamentos = [
+                Lancamento(
+                    data: "10/\(periodo.mes)/\(periodo.ano)",
+                    descricao: "Supermercado",
+                    valorCentavos: 25_000 + periodo.mes * 1_000,
+                    tipo: "compra",
+                    categoria: "Mercado",
+                    nomeArquivoOrigem: "mock.pdf"
+                ),
+                Lancamento(
+                    data: "15/\(periodo.mes)/\(periodo.ano)",
+                    descricao: "Corrida de app",
+                    valorCentavos: 4_500,
+                    tipo: "compra",
+                    categoria: "Transporte",
+                    nomeArquivoOrigem: "mock.pdf"
+                ),
+                Lancamento(
+                    data: "20/\(periodo.mes)/\(periodo.ano)",
+                    descricao: "IOF",
+                    valorCentavos: 350,
+                    tipo: "encargo",
+                    categoria: "Outros",
+                    nomeArquivoOrigem: "mock.pdf"
+                )
+            ]
+
+            relatorio.faturasPDF = (1...periodo.faturas).map {
+                FaturaPDF(
+                    nomeArquivo: "fatura\($0).pdf",
+                    dadosPDF: Data()
+                )
+            }
+
+            container.mainContext.insert(relatorio)
+        }
+
+        return container
+    }
+}
+#endif

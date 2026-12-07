@@ -26,6 +26,7 @@ final class ImportacaoViewModel: ObservableObject {
     @Published private(set) var processando = false
     @Published private(set) var mensagem = "Selecione suas faturas."
     @Published private(set) var progresso = 0.0
+    @Published var categoriaFiltro: String?
 
     @Published var erroSalvamento: String?
 
@@ -257,6 +258,20 @@ final class ImportacaoViewModel: ObservableObject {
             .lancamentos[indice].categoria = categoria
     }
 
+    // categorias que existem nas compras do relatorio
+    var categoriasDisponiveis: [String] {
+        let compras = relatorioTemporario?.lancamentos.filter { $0.tipo == "compra" } ?? []
+        return Set(compras.map(\.categoria)).sorted()
+    }
+
+    // compras ja filtradas pela categoria escolhida
+    var comprasFiltradas: [LancamentoTemporario] {
+        let compras = relatorioTemporario?.lancamentos.filter { $0.tipo == "compra" } ?? []
+
+        guard let categoriaFiltro else { return compras }
+        return compras.filter { $0.categoria == categoriaFiltro }
+    }
+    
     func atualizarTipo(
         id: UUID,
         tipo: String
