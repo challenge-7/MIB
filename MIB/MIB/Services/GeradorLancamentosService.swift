@@ -37,15 +37,9 @@ struct GeradorLancamentosService {
             .filter { $0.tipo == .compra }
             .map(\.candidato)
 
-        print("===== INICIANDO CATEGORIZAÇÃO COM IA =====")
-        print("Quantidade de compras: \(compras.count)")
-
         let categorias = try await interpretador.categorizar(
             compras
         )
-
-        print("===== CATEGORIZAÇÃO COM IA CONCLUÍDA =====")
-        print("Categorias recebidas: \(categorias.count)")
 
         guard categorias.count == compras.count else {
             throw ErroInterpretacao.respostaInvalida

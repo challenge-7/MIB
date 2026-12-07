@@ -104,30 +104,13 @@ struct ImportarFaturaView: View {
                     .padding(.bottom, 12)
                 }
 
+                
                 BotaoPrincipal(titulo: "Revisar") {
+
                     Task { @MainActor in
 
-                        print("===== BOTÃO REVISAR =====")
-
                         await viewModel.analisarFaturas()
-                        if let relatorio = viewModel.relatorioTemporario {
 
-                            print("===== LANÇAMENTOS DO RELATÓRIO =====")
-                            print("Total: \(relatorio.lancamentos.count)")
-
-                            for lancamento in relatorio.lancamentos {
-
-                                print("""
-                                ------------------------
-                                Descrição: \(lancamento.descricao)
-                                Valor: \(lancamento.valorCentavos)
-                                Tipo: \(lancamento.tipo)
-                                Categoria: \(lancamento.categoria)
-                                """)
-                            }
-                        }
-
-                        
                         guard viewModel.etapa == .revisao else {
                             return
                         }
