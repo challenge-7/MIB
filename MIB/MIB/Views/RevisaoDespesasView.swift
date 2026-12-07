@@ -1,9 +1,9 @@
-    //
-    //  RevisaoDespesasView.swift
-    //  MIB
-    //
-    //  Created by Mariana Fracaroli Lopes on 30/11/26.
-    //
+//
+//  RevisaoDespesasView.swift
+//  MIB
+//
+//  Created by Mariana Fracaroli Lopes on 30/11/26.
+//
 
 import SwiftUI
 
@@ -13,11 +13,11 @@ struct RevisaoDespesasView: View {
     var onGerarRelatorio: () -> Void = {}
 
     // Lançamentos classificados como compras
-    private var compras: [LancamentoTemporario] {
-        viewModel.relatorioTemporario?.lancamentos.filter {
-            $0.tipo == "compra"
-        } ?? []
-    }
+//    private var compras: [LancamentoTemporario] {
+//        viewModel.relatorioTemporario?.lancamentos.filter {
+//            $0.tipo == "compra"
+//        } ?? []
+//    }
 
     // Lançamentos identificados como encargos financeiros
     private var encargos: [LancamentoTemporario] {
@@ -44,7 +44,17 @@ struct RevisaoDespesasView: View {
 
                             Spacer()
 
-                            BotaoFiltro()
+                            BotaoFiltro(ativo: viewModel.categoriaFiltro != nil) {
+
+                                Picker("Categoria", selection: $viewModel.categoriaFiltro) {
+                                    Text("Todas").tag(String?.none)
+
+                                    ForEach(viewModel.categoriasDisponiveis, id: \.self) { categoria in
+                                        Label(categoria, systemImage: IconeCategoria.nome(para: categoria))
+                                            .tag(String?.some(categoria))
+                                    }
+                                }
+                            }
                         }
                         .padding(.top, 10)
                         .padding(.bottom, 12)
@@ -63,7 +73,7 @@ struct RevisaoDespesasView: View {
 
                         VStack(spacing: 20) {
 
-                            ForEach(compras) { lancamento in
+                            ForEach(viewModel.comprasFiltradas) { lancamento in
 
                                 CardDespesa(
                                     valor: formatarValor(lancamento.valorCentavos),
