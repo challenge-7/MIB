@@ -1,4 +1,3 @@
-
 //
 //  ProcessadorFaturaService.swift
 //  MIB
@@ -266,19 +265,12 @@ struct ProcessadorFaturaService {
             }
         }
 
-        // Identifica o período de referência considerando todas as páginas
-
+       
+        // Identifica o período de referência considerando todas as páginas.
         let periodoIdentificado = IdentificadorPeriodoFatura.identificar(
             linhasDaFatura
         )
-        if let periodo = periodoIdentificado {
-            print("===== PERÍODO IDENTIFICADO =====")
-            print("Mês: \(periodo.mes)")
-            print("Ano: \(periodo.ano)")
-        } else {
-            print("===== PERÍODO NÃO IDENTIFICADO =====")
-            print("Nenhuma referência de mês e ano encontrada na fatura.")
-        }
+
 
         // Identifica o total considerando todas as páginas
 
