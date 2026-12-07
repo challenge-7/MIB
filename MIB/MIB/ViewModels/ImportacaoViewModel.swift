@@ -10,24 +10,38 @@ import Foundation
 import SwiftData
 import Combine
 
+/// Etapas do fluxo de criação de um relatório.
 enum EtapaRelatorio {
+    /// Seleção dos PDFs das faturas.
     case importacao
+    /// Revisão dos lançamentos identificados.
     case revisao
+    /// Prévia do relatório antes de salvar.
     case previa
 }
 
+/// Controla o fluxo de importação, análise, revisão e salvamento de um relatório.
 @MainActor
 final class ImportacaoViewModel: ObservableObject {
 
+    /// Faturas selecionadas pelo usuário.
     @Published private(set) var faturas: [FaturaImportada] = []
+    /// Relatório gerado após a análise, ainda não salvo.
     @Published var relatorioTemporario: RelatorioTemporario?
+    /// Relatório salvo que está sendo editado, se houver.
     @Published private(set) var relatorioEmEdicao: Relatorio?
+    /// Etapa atual do fluxo.
     @Published private(set) var etapa: EtapaRelatorio = .importacao
+    /// Indica se a análise está em andamento.
     @Published private(set) var processando = false
+    /// Mensagem de status exibida ao usuário.
     @Published private(set) var mensagem = "Selecione suas faturas."
+    /// Progresso da análise, de 0 a 1.
     @Published private(set) var progresso = 0.0
+    /// Categoria usada para filtrar as compras na revisão.
     @Published var categoriaFiltro: String?
 
+    /// Mensagem de erro ao salvar o relatório.
     @Published var erroSalvamento: String?
 
     private let preparadorFaturas = PreparadorFaturasService()
@@ -39,6 +53,11 @@ final class ImportacaoViewModel: ObservableObject {
 
     // MARK: - Importação de PDFs
 
+    /// Importa os PDFs selecionados e prepara as faturas.
+    ///
+    /// Na edição, os PDFs são adicionados aos existentes.
+    /// Na criação, substituem a seleção anterior.
+    /// - Parameter urls: Endereços dos PDFs escolhidos.
     func importarPDFs(_ urls: [URL]) {
 
         guard !processando else { return }
@@ -98,6 +117,10 @@ final class ImportacaoViewModel: ObservableObject {
 
     // MARK: - Análise das faturas
 
+    /// Analisa as faturas importadas e gera o relatório temporário.
+    ///
+    /// Identifica o banco, gera os lançamentos e define o período.
+    /// Em caso de sucesso, avança para a etapa de revisão.
     func analisarFaturas() async {
 
         guard !processando else { return }
@@ -243,6 +266,10 @@ final class ImportacaoViewModel: ObservableObject {
 
     // MARK: - Revisão dos lançamentos
 
+    /// Altera a categoria de um lançamento do relatório temporário.
+    /// - Parameters:
+    ///   - id: Identificador do lançamento.
+    ///   - categoria: Nova categoria.
     func atualizarCategoria(
         id: UUID,
         categoria: String
@@ -258,13 +285,15 @@ final class ImportacaoViewModel: ObservableObject {
             .lancamentos[indice].categoria = categoria
     }
 
-    // categorias que existem nas compras do relatorio
+    /// Categorias presentes nas compras do relatório, em ordem alfabética.
     var categoriasDisponiveis: [String] {
         let compras = relatorioTemporario?.lancamentos.filter { $0.tipo == "compra" } ?? []
         return Set(compras.map(\.categoria)).sorted()
     }
 
-    // compras ja filtradas pela categoria escolhida
+    /// Compras do relatório filtradas por `categoriaFiltro`.
+    ///
+    /// Sem filtro, retorna todas as compras.
     var comprasFiltradas: [LancamentoTemporario] {
         let compras = relatorioTemporario?.lancamentos.filter { $0.tipo == "compra" } ?? []
 
@@ -272,6 +301,13 @@ final class ImportacaoViewModel: ObservableObject {
         return compras.filter { $0.categoria == categoriaFiltro }
     }
     
+    /// Altera o tipo de um lançamento (por exemplo, compra ou estorno).
+    ///
+    /// Estornos recebem a categoria "Estornos". Ao deixar de ser estorno,
+    /// a categoria volta para "Outros".
+    /// - Parameters:
+    ///   - id: Identificador do lançamento.
+    ///   - tipo: Novo tipo.
     func atualizarTipo(
         id: UUID,
         tipo: String
@@ -299,12 +335,15 @@ final class ImportacaoViewModel: ObservableObject {
         }
     }
 
+    /// Altera o nome do relatório temporário.
+    /// - Parameter nome: Novo nome.
     func atualizarNome(_ nome: String) {
         relatorioTemporario?.nome = nome
     }
 
     // MARK: - Prévia do relatório
 
+    /// Avança para a prévia, desde que o relatório tenha um nome.
     func visualizarRelatorio() {
 
         guard let relatorioTemporario,
@@ -319,12 +358,14 @@ final class ImportacaoViewModel: ObservableObject {
         etapa = .previa
     }
 
+    /// Volta da prévia para a revisão.
     func voltarParaRevisao() {
         etapa = .revisao
     }
 
     // MARK: - Preparação dos PDFs permanentes
 
+    /// Converte as faturas importadas em registros para salvar no banco.
     private func prepararFaturasPermanentes() -> [FaturaPDF] {
 
         var registros: [FaturaPDF] = []
@@ -347,6 +388,11 @@ final class ImportacaoViewModel: ObservableObject {
 
     // MARK: - Salvamento do relatório
 
+    /// Salva o relatório temporário, criando um novo ou atualizando o que está em edição.
+    ///
+    /// Só funciona na etapa de prévia. Ao terminar, limpa o estado e volta para a importação.
+    /// - Parameter contexto: Contexto do SwiftData usado para salvar.
+    /// - Throws: Erros do salvamento.
     func concluirRelatorio(contexto: ModelContext) throws {
 
         guard etapa == .previa,
@@ -416,6 +462,8 @@ final class ImportacaoViewModel: ObservableObject {
             : "Relatório salvo com sucesso!"
     }
 
+    /// Salva o relatório e guarda a mensagem em `erroSalvamento` se falhar.
+    /// - Parameter contexto: Contexto do SwiftData usado para salvar.
     func salvarRelatorio(contexto: ModelContext) {
 
         erroSalvamento = nil
@@ -430,6 +478,7 @@ final class ImportacaoViewModel: ObservableObject {
 
     // MARK: - Descarte
 
+    /// Descarta tudo e volta ao início do fluxo.
     func descartar() {
 
         guard !processando else { return }
@@ -447,6 +496,11 @@ final class ImportacaoViewModel: ObservableObject {
 
     // MARK: - Edição de relatório salvo
 
+    /// Carrega um relatório salvo para edição.
+    ///
+    /// O estado só é atualizado depois que todas as faturas são carregadas.
+    /// - Parameter relatorio: Relatório a ser editado.
+    /// - Throws: Erros ao preparar as faturas do relatório.
     func iniciarEdicao(_ relatorio: Relatorio) throws {
 
         guard !processando else { return }
@@ -482,6 +536,8 @@ final class ImportacaoViewModel: ObservableObject {
 
     // MARK: - Remoção de fatura
 
+    /// Remove uma fatura da seleção e descarta o relatório temporário.
+    /// - Parameter id: Identificador da fatura.
     func removerFatura(id: UUID) {
 
         guard !processando else { return }
@@ -511,6 +567,11 @@ final class ImportacaoViewModel: ObservableObject {
 
     // MARK: - Recuperação de lançamentos salvos
 
+    /// Busca os lançamentos já classificados de uma fatura salva.
+    ///
+    /// Retorna `nil` se a fatura não pertence ao relatório em edição
+    /// ou se há PDFs diferentes com o mesmo nome.
+    /// - Parameter fatura: Fatura que será analisada.
     private func recuperarLancamentosSalvos(
         da fatura: FaturaImportada
     ) -> [LancamentoTemporario]? {
@@ -568,10 +629,14 @@ final class ImportacaoViewModel: ObservableObject {
 
 // MARK: - Erros do relatório
 
+/// Erros que podem ocorrer ao gerar um relatório.
 enum ErroRelatorio: LocalizedError {
 
+    /// Valor que não pôde ser lido (descrição, valor).
     case valorInvalido(String, String)
+    /// Fatura com divergência financeira (nome do arquivo).
     case faturaNaoConciliada(String)
+    /// Faturas com períodos de referência diferentes.
     case periodosDivergentes
 
     var errorDescription: String? {
