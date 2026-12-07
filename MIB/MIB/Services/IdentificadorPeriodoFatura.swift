@@ -7,13 +7,33 @@
 
 import Foundation
 
+/// Representa o mês e o ano identificados em uma fatura.
 struct PeriodoFatura: Equatable {
+
+    /// Mês de referência da fatura.
     let mes: Int
+
+    /// Ano de referência da fatura.
     let ano: Int
 }
 
+/// Responsável por identificar o período de referência de uma fatura.
+///
+/// Analisa as linhas extraídas do PDF e identifica o mês e o ano
+/// utilizando expressões regulares, reconhecendo formatos numéricos
+/// e nomes de meses por extenso.
 enum IdentificadorPeriodoFatura {
 
+    /// Identifica o mês e o ano de referência nas linhas da fatura.
+    ///
+    /// Procura informações de referência em formatos numéricos
+    /// ou com o nome do mês por extenso.
+    ///
+    /// - Parameters:
+    ///   - linhas: Linhas de texto extraídas das páginas da fatura.
+    ///
+    /// - Returns: Período identificado com mês e ano ou `nil`
+    ///   quando nenhuma referência válida é encontrada.
     static func identificar(
         _ linhas: [LinhaPagina]
     ) -> PeriodoFatura? {
@@ -94,6 +114,15 @@ enum IdentificadorPeriodoFatura {
         return nil
     }
 
+    /// Extrai o conteúdo de um grupo específico de uma expressão regular.
+    ///
+    /// - Parameters:
+    ///   - grupo: Índice do grupo que será capturado.
+    ///   - resultado: Resultado da correspondência da expressão regular.
+    ///   - texto: Texto original utilizado na busca.
+    ///
+    /// - Returns: Texto correspondente ao grupo informado ou `nil`
+    ///   caso o intervalo não seja válido.
     private static func capturar(
         _ grupo: Int,
         _ resultado: NSTextCheckingResult,
