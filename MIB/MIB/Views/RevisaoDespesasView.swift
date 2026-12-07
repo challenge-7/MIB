@@ -12,13 +12,6 @@ struct RevisaoDespesasView: View {
     @ObservedObject var viewModel: ImportacaoViewModel
     var onGerarRelatorio: () -> Void = {}
 
-    // Lançamentos classificados como compras
-//    private var compras: [LancamentoTemporario] {
-//        viewModel.relatorioTemporario?.lancamentos.filter {
-//            $0.tipo == "compra"
-//        } ?? []
-//    }
-
     // Lançamentos identificados como encargos financeiros
     private var encargos: [LancamentoTemporario] {
         viewModel.relatorioTemporario?.lancamentos.filter {
