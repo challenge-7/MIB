@@ -90,21 +90,6 @@ struct ImportarFaturaView: View {
                     .padding(.bottom, 24)
                 }
 
-                if viewModel.processando {
-
-                    VStack(spacing: 8) {
-
-                        ProgressView(value: viewModel.progresso)
-
-                        Text("Analisando suas faturas...")
-                            .font(.soraRegular(size: 14))
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 32)
-                    .padding(.bottom, 12)
-                }
-
-                
                 BotaoPrincipal(titulo: "Revisar") {
 
                     Task { @MainActor in
@@ -125,6 +110,14 @@ struct ImportarFaturaView: View {
                 .padding(.horizontal, 32)
                 .padding(.top, 12)
                 .padding(.bottom, 50)
+            }
+        }
+        .overlay {
+            if viewModel.processando {
+                CarregamentoView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .ignoresSafeArea()
+                    .zIndex(1)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
