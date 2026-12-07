@@ -68,9 +68,6 @@ final class ImportacaoViewModel: ObservableObject {
         do {
             for url in urls {
 
-                print("===== PDF IMPORTADO =====")
-                print("Nome: \(url.lastPathComponent)")
-
                 let resultado = try preparadorFaturas.preparar(
                     url: url
                 )
@@ -152,7 +149,18 @@ final class ImportacaoViewModel: ObservableObject {
                 \(fatura.nomeArquivo)
                 """
 
+                // Verifica se o documento contém dados de uma fatura reconhecível.
+                guard !processamento.candidatosAtuais.isEmpty,
+                      processamento.totalDeclarado != nil else {
+
+                    throw ErroRelatorio.faturaNaoReconhecida(
+                        fatura.nomeArquivo
+                    )
+                }
+
+                // Verifica se os valores financeiros estão conciliados.
                 guard processamento.conciliada else {
+
                     throw ErroRelatorio.faturaNaoConciliada(
                         fatura.nomeArquivo
                     )
@@ -175,13 +183,7 @@ final class ImportacaoViewModel: ObservableObject {
                         if !nomeBanco.isEmpty {
                             faturas[indice].banco = nomeBanco
                         }
-
-                        print("===== BANCO IDENTIFICADO =====")
-                        print("Arquivo: \(fatura.nomeArquivo)")
-                        print("Banco: \(faturas[indice].banco)")
-
                     } catch {
-                        print("===== ERRO NA IDENTIFICAÇÃO DO BANCO =====")
                         print(error.localizedDescription)
                     }
                 }
@@ -247,12 +249,6 @@ final class ImportacaoViewModel: ObservableObject {
             )
 
             relatorioTemporario?.periodoProvisorio = periodoProvisorio
-
-            print("===== PERÍODO DO RELATÓRIO =====")
-            print("Mês: \(mesReferencia)")
-            print("Ano: \(anoReferencia)")
-            print("Provisório: \(periodoProvisorio)")
-
             mensagem = "Análise concluída. Revise os gastos."
             etapa = .revisao
 
@@ -638,6 +634,7 @@ enum ErroRelatorio: LocalizedError {
     case faturaNaoConciliada(String)
     /// Faturas com períodos de referência diferentes.
     case periodosDivergentes
+    case faturaNaoReconhecida(String)
 
     var errorDescription: String? {
 
@@ -651,6 +648,9 @@ enum ErroRelatorio: LocalizedError {
 
         case .periodosDivergentes:
             return "As faturas apresentam períodos de referência diferentes. Verifique os documentos antes de gerar o relatório."
+            
+        case .faturaNaoReconhecida(let arquivo):
+            return "Não foi possível identificar uma fatura válida no arquivo \(arquivo). Verifique se o PDF contém uma fatura de cartão de crédito."
         }
     }
 }
