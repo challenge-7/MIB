@@ -81,18 +81,11 @@ final class ImportacaoViewModel: ObservableObject {
                 return
             }
 
-            // Na edição, adiciona os novos PDFs aos existentes.
-            // Na criação, substitui a seleção anterior.
-            if relatorioEmEdicao != nil {
-
-                faturas.append(contentsOf: novasFaturas)
-                processamentos.append(contentsOf: novosProcessamentos)
-
-            } else {
-
-                faturas = novasFaturas
-                processamentos = novosProcessamentos
-            }
+            
+            // Adiciona os novos PDFs aos já importados,
+            // tanto na criação quanto na edição de relatórios.
+            faturas.append(contentsOf: novasFaturas)
+            processamentos.append(contentsOf: novosProcessamentos)
 
             relatorioTemporario = nil
             progresso = 0
