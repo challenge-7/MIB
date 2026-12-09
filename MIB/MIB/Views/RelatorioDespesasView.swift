@@ -120,15 +120,21 @@ struct RelatorioDespesasView: View {
                                     valorTotal: formatarValor(totalCategoria),
                                     nomeIcone: IconeCategoria.nome(para: categoria),
                                     despesas: despesas.map { lancamento in
-                                        
-                                            .init(
-                                                valor: formatarValor(lancamento.valorCentavos),
-                                                banco: nomeBanco(para: lancamento.nomeArquivoOrigem),
-                                                estabelecimento: lancamento.descricao,
-                                                data: lancamento.data
+                                        .init(
+                                            valor: formatarValor(lancamento.valorCentavos),
+                                            banco: nomeBanco(para: lancamento.nomeArquivoOrigem),
+                                            estabelecimento: lancamento.descricao,
+                                            data: formatarData(
+                                                lancamento.data,
+                                                mesReferencia: relatorioSalvo?.mesReferencia
+                                                    ?? viewModel.relatorioTemporario?.mesReferencia,
+                                                anoReferencia: relatorioSalvo?.anoReferencia
+                                                    ?? viewModel.relatorioTemporario?.anoReferencia
                                             )
+                                        )
                                     }
-                                )
+
+                                    )
                             }
                             
                             // MARK: - Encargos financeiros
@@ -279,6 +285,39 @@ struct RelatorioDespesasView: View {
                     .locale(Locale(identifier: "pt_BR"))
             )
     }
+    
+    /// Formata a data do lançamento para o padrão dd/MM/yyyy.
+    ///
+    /// Utiliza o ano de referência do relatório e considera
+    /// lançamentos do ano anterior em faturas de janeiro.
+    private func formatarData(
+        _ data: String,
+        mesReferencia: Int?,
+        anoReferencia: Int?
+    ) -> String {
+
+        let partes = data.split(separator: "/")
+
+        // Mantém datas que já possuem o ano.
+        guard partes.count == 2,
+              let mes = Int(partes[1]),
+              let anoReferencia,
+              (1...12).contains(mes) else {
+            return data
+        }
+
+        var ano = anoReferencia
+
+        // Uma fatura de janeiro pode conter compras
+        // realizadas em dezembro do ano anterior.
+        if let mesReferencia,
+           mes > mesReferencia {
+            ano -= 1
+        }
+
+        return "\(data)/\(ano)"
+    }
+
 }
 
 #Preview {
