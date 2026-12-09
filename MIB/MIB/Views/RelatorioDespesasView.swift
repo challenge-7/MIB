@@ -175,6 +175,7 @@ struct RelatorioDespesasView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .deslizarParaVoltar()
 
         // MARK: - Carregamento dos dados
         .onAppear {
