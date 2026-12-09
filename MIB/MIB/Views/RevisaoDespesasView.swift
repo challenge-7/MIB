@@ -67,11 +67,15 @@ struct RevisaoDespesasView: View {
                         VStack(spacing: 20) {
 
                             ForEach(viewModel.comprasFiltradas) { lancamento in
-
+                                
                                 CardDespesa(
                                     valor: formatarValor(lancamento.valorCentavos),
                                     estabelecimento: lancamento.descricao,
-                                    data: lancamento.data,
+                                    data: formatarData(
+                                        lancamento.data,
+                                        mesReferencia: viewModel.relatorioTemporario?.mesReferencia,
+                                        anoReferencia: viewModel.relatorioTemporario?.anoReferencia
+                                    ),
 
                                     categoria: Binding(
                                         get: {
@@ -155,6 +159,7 @@ struct RevisaoDespesasView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .deslizarParaVoltar() 
     }
 
     // MARK: - Formatação
@@ -166,6 +171,35 @@ struct RevisaoDespesasView: View {
                     .locale(Locale(identifier: "pt_BR"))
             )
     }
+    
+    private func formatarData(
+        _ data: String,
+        mesReferencia: Int?,
+        anoReferencia: Int?
+    ) -> String {
+
+        let partes = data.split(separator: "/")
+
+        // Mantém datas que já possuem o ano.
+        guard partes.count == 2,
+              let mes = Int(partes[1]),
+              let anoReferencia,
+              (1...12).contains(mes) else {
+            return data
+        }
+
+        var ano = anoReferencia
+
+        // Uma fatura de janeiro pode conter compras de dezembro
+        // do ano anterior.
+        if let mesReferencia,
+           mes > mesReferencia {
+            ano -= 1
+        }
+
+        return "\(data)/\(ano)"
+    }
+
 }
 
 #Preview {

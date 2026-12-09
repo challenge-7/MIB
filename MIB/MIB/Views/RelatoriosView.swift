@@ -10,6 +10,9 @@ import SwiftData
 
 struct RelatoriosView: View {
 
+    @Environment(\.modelContext)
+    private var contexto
+
     @Query(
         sort: \Relatorio.dataCriacao,
         order: .reverse
@@ -20,6 +23,14 @@ struct RelatoriosView: View {
 
     var onAdicionar: () -> Void = {}
     var onSelecionarMes: (Int, Int) -> Void = { _, _ in }
+
+    /// Mês que aguarda a confirmação do usuário para ser excluído.
+    @State private var mesParaExcluir: MesParaExcluir?
+
+    private struct MesParaExcluir {
+        let ano: Int
+        let mes: Int
+    }
 
     private var historico: [AnoHistorico] {
         viewModel.agruparHistorico(relatorios)
@@ -45,7 +56,7 @@ struct RelatoriosView: View {
                             .foregroundStyle(Color.titulosSubTitulos)
 
                         Spacer()
-
+                        
                         BotaoAdicionar {
                             onAdicionar()
                         }
@@ -83,7 +94,7 @@ struct RelatoriosView: View {
                                 .font(.soraRegular(size: 14))
                                 .foregroundStyle(.secondary)
                         }
-                        .padding(.top, 30)
+                        .padding(.top, 50)
 
                     } else {
 
@@ -107,6 +118,12 @@ struct RelatoriosView: View {
                                                 valorTotal: formatarValor(mes.valorTotalCentavos),
                                                 onSelecionar: {
                                                     onSelecionarMes(grupo.ano, mes.numero)
+                                                },
+                                                onExcluir: {
+                                                    mesParaExcluir = MesParaExcluir(
+                                                        ano: grupo.ano,
+                                                        mes: mes.numero
+                                                    )
                                                 }
                                             )
                                         }
@@ -120,6 +137,40 @@ struct RelatoriosView: View {
                 .padding(.bottom, 30)
             }
         }
+        .alert(
+            "Excluir relatório?",
+            isPresented: Binding(
+                get: { mesParaExcluir != nil },
+                set: { apresentado in
+                    if !apresentado {
+                        mesParaExcluir = nil
+                    }
+                }
+            ),
+            presenting: mesParaExcluir
+        ) { alvo in
+
+            Button("Cancelar", role: .cancel) {}
+
+            Button("Excluir", role: .destructive) {
+                excluirMes(ano: alvo.ano, mes: alvo.mes)
+            }
+
+        } message: { _ in
+            Text(
+                "Esta ação excluirá permanentemente o relatório e suas faturas. Não será possível desfazê-la."
+            )
+        }
+    }
+
+    /// Localiza o relatório do mês e chama a exclusão do ViewModel.
+    private func excluirMes(ano: Int, mes: Int) {
+        guard let relatorio = relatorios.first(where: {
+            $0.anoReferencia == ano &&
+            $0.mesReferencia == mes
+        }) else { return }
+
+        _ = viewModel.excluir(relatorio, contexto: contexto)
     }
 
     private func formatarValor(_ valorCentavos: Int) -> String {
@@ -138,79 +189,3 @@ struct RelatoriosView: View {
             inMemory: true
         )
 }
-//teste
-#Preview("Mock filtros ano/mês") {
-    RelatoriosView()
-        .modelContainer(RelatorioMock.container())
-}
-
-#if DEBUG
-@MainActor
-enum RelatorioMock {
-
-    static func container() -> ModelContainer {
-
-        let container = try! ModelContainer(
-            for: Relatorio.self, Lancamento.self, FaturaPDF.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
-
-        let periodos: [(mes: Int, ano: Int, faturas: Int)] = [
-            (11, 2026, 2),
-            (3, 2026, 1),
-            (1, 2026, 1),
-            (12, 2025, 1),
-            (11, 2025, 3),
-            (10, 2025, 1)
-        ]
-
-        for periodo in periodos {
-
-            let relatorio = Relatorio(
-                nome: "Fatura \(periodo.mes)/\(periodo.ano)"
-            )
-
-            relatorio.mesReferencia = periodo.mes
-            relatorio.anoReferencia = periodo.ano
-
-            relatorio.lancamentos = [
-                Lancamento(
-                    data: "10/\(periodo.mes)/\(periodo.ano)",
-                    descricao: "Supermercado",
-                    valorCentavos: 25_000 + periodo.mes * 1_000,
-                    tipo: "compra",
-                    categoria: "Mercado",
-                    nomeArquivoOrigem: "mock.pdf"
-                ),
-                Lancamento(
-                    data: "15/\(periodo.mes)/\(periodo.ano)",
-                    descricao: "Corrida de app",
-                    valorCentavos: 4_500,
-                    tipo: "compra",
-                    categoria: "Transporte",
-                    nomeArquivoOrigem: "mock.pdf"
-                ),
-                Lancamento(
-                    data: "20/\(periodo.mes)/\(periodo.ano)",
-                    descricao: "IOF",
-                    valorCentavos: 350,
-                    tipo: "encargo",
-                    categoria: "Outros",
-                    nomeArquivoOrigem: "mock.pdf"
-                )
-            ]
-
-            relatorio.faturasPDF = (1...periodo.faturas).map {
-                FaturaPDF(
-                    nomeArquivo: "fatura\($0).pdf",
-                    dadosPDF: Data()
-                )
-            }
-
-            container.mainContext.insert(relatorio)
-        }
-
-        return container
-    }
-}
-#endif

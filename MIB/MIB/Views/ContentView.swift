@@ -3,10 +3,10 @@ import SwiftData
 import UniformTypeIdentifiers
 
 struct ContentView: View {
-
+    
     @Environment(\.modelContext)
     private var contexto
-
+    
     @Query(sort: \Relatorio.dataCriacao, order: .reverse)
     private var relatoriosSalvos: [Relatorio]
     @StateObject private var viewModel = ImportacaoViewModel()
@@ -15,15 +15,15 @@ struct ContentView: View {
     @State private var mostrarDescarte = false
     @State private var erroSalvamento: String?
     @State private var caminhoNavegacao: [RotaMIB] = []
-
+    
     private var mensagemErroAtual: String? {
         erroSalvamento ?? relatorioViewModel.mensagemErro
     }
-
+    
     var body: some View {
-
+        
         NavigationStack(path: $caminhoNavegacao) {
-
+            
             RelatoriosView(
                 onAdicionar: {
                     caminhoNavegacao.append(.importacao)
@@ -35,18 +35,18 @@ struct ContentView: View {
                 }
             )
             .navigationDestination(for: RotaMIB.self) { rota in
-
+                
                 switch rota {
-
+                    
                 case .importacao:
-
+                    
                     ImportarFaturaView(
                         viewModel: viewModel,
                         onRevisar: {
                             caminhoNavegacao.append(.revisao)
                         }
                     )
-
+                    
                 case .revisao:
                     RevisaoDespesasView(
                         viewModel: viewModel,
@@ -63,39 +63,39 @@ struct ContentView: View {
                             caminhoNavegacao = []
                         }
                     )
-                
+                    
                 case .relatorioSalvo(let ano, let mes):
-
+                    
                     if let relatorio = relatoriosSalvos.first(where: {
                         $0.anoReferencia == ano &&
                         $0.mesReferencia == mes
                     }) {
-
+                        
                         RelatorioDespesasView(
                             viewModel: viewModel,
                             relatorioViewModel: relatorioViewModel,
                             relatorioSalvo: relatorio,
-
+                            
                             onEditar: {
                                 do {
                                     // Carrega os PDFs e os dados do relatório salvo.
                                     try viewModel.iniciarEdicao(relatorio)
-
+                                    
                                     // Substitui a navegação atual pelo fluxo de edição.
                                     caminhoNavegacao = [.importacao]
-
+                                    
                                 } catch {
                                     erroSalvamento = error.localizedDescription
                                 }
                             },
-
+                            
                             
                             onExcluir: {
                                 let excluido = relatorioViewModel.excluir(
                                     relatorio,
                                     contexto: contexto
                                 )
-
+                                
                                 if excluido {
                                     caminhoNavegacao = []
                                 } else {
@@ -103,7 +103,7 @@ struct ContentView: View {
                                 }
                             }
                         )
-
+                        
                     } else {
                         
                         ContentUnavailableView(
@@ -120,19 +120,20 @@ struct ContentView: View {
             }
         }
         .onChange(of: caminhoNavegacao) { caminhoAnterior, caminhoAtual in
-
+            
             // Verifica se o usuário retornou à tela inicial.
             let retornouAoInicio = !caminhoAnterior.isEmpty
-                && caminhoAtual.isEmpty
-
-            // Descarta os dados temporários somente
-            // quando existe uma edição em andamento.
-            if retornouAoInicio && viewModel.relatorioEmEdicao != nil {
+            && caminhoAtual.isEmpty
+            
+            // Limpa a importação (faturas, relatório temporário e edição)
+            // sempre que o usuário volta para a tela inicial.
+            if retornouAoInicio {
                 viewModel.descartar()
             }
         }
     }
 }
+
 private enum RotaMIB: Hashable {
     case importacao
     case revisao
