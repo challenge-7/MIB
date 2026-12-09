@@ -155,6 +155,7 @@ struct RevisaoDespesasView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .deslizarParaVoltar() 
     }
 
     // MARK: - Formatação

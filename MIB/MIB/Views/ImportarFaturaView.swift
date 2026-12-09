@@ -121,10 +121,12 @@ struct ImportarFaturaView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .deslizarParaVoltar()
         .fileImporter(
             isPresented: $mostrarArquivos,
             allowedContentTypes: [.pdf],
             allowsMultipleSelection: true
+            
         ) { resultado in
 
             do {
