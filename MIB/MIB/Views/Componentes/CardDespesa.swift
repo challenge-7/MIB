@@ -34,7 +34,7 @@ struct CardDespesa: View {
             Image(systemName: IconeCategoria.nome(para: categoria))
                 .font(.system(size: 26, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 55, height: 55)
+                .frame(width: 50, height: 50)
                 .background(Color.categorias)
                 .clipShape(Circle())
 
