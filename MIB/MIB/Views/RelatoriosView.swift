@@ -57,10 +57,6 @@ struct RelatoriosView: View {
 
                         Spacer()
 
-                        BotaoAdicionar {
-                            onAdicionar()
-                        }
-
                         BotaoFiltro(ativo: viewModel.filtroAtivo) {
 
                             Picker("Ano", selection: $viewModel.anoSelecionado) {
@@ -79,6 +75,10 @@ struct RelatoriosView: View {
                                 }
                             }
                         }
+                        
+                        BotaoAdicionar {
+                            onAdicionar()
+                        }
                     }
                     .padding(.top, 70)
 
@@ -94,7 +94,7 @@ struct RelatoriosView: View {
                                 .font(.soraRegular(size: 14))
                                 .foregroundStyle(.secondary)
                         }
-                        .padding(.top, 30)
+                        .padding(.top, 40)
 
                     } else {
 
