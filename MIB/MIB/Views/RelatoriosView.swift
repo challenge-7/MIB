@@ -56,6 +56,10 @@ struct RelatoriosView: View {
                             .foregroundStyle(Color.titulosSubTitulos)
 
                         Spacer()
+                        
+                        BotaoAdicionar {
+                            onAdicionar()
+                        }
 
                         BotaoFiltro(ativo: viewModel.filtroAtivo) {
 
@@ -75,10 +79,6 @@ struct RelatoriosView: View {
                                 }
                             }
                         }
-                        
-                        BotaoAdicionar {
-                            onAdicionar()
-                        }
                     }
                     .padding(.top, 70)
 
@@ -94,7 +94,7 @@ struct RelatoriosView: View {
                                 .font(.soraRegular(size: 14))
                                 .foregroundStyle(.secondary)
                         }
-                        .padding(.top, 40)
+                        .padding(.top, 50)
 
                     } else {
 
