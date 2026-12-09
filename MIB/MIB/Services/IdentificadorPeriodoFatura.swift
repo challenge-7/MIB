@@ -17,112 +17,184 @@ struct PeriodoFatura: Equatable {
     let ano: Int
 }
 
-/// Responsável por identificar o período de referência de uma fatura.
+/// Responsável por identificar o período de referência
+/// de uma fatura de cartão de crédito.
 ///
-/// Analisa as linhas extraídas do PDF e identifica o mês e o ano
-/// utilizando expressões regulares, reconhecendo formatos numéricos
-/// e nomes de meses por extenso.
+/// Prioriza cabeçalhos explícitos e evita interpretar
+/// declarações históricas como o período atual.
 enum IdentificadorPeriodoFatura {
 
-    /// Identifica o mês e o ano de referência nas linhas da fatura.
+    private static let nomesMeses: [String: Int] = [
+        "JAN": 1, "JANEIRO": 1,
+        "FEV": 2, "FEVEREIRO": 2,
+        "MAR": 3, "MARCO": 3,
+        "ABR": 4, "ABRIL": 4,
+        "MAI": 5, "MAIO": 5,
+        "JUN": 6, "JUNHO": 6,
+        "JUL": 7, "JULHO": 7,
+        "AGO": 8, "AGOSTO": 8,
+        "SET": 9, "SETEMBRO": 9,
+        "OUT": 10, "OUTUBRO": 10,
+        "NOV": 11, "NOVEMBRO": 11,
+        "DEZ": 12, "DEZEMBRO": 12
+    ]
+
+    /// Identifica o mês e o ano de referência da fatura.
     ///
-    /// Procura informações de referência em formatos numéricos
-    /// ou com o nome do mês por extenso.
+    /// A busca ocorre por prioridade, para evitar que
+    /// datas históricas sejam confundidas com o período atual.
     ///
-    /// - Parameters:
-    ///   - linhas: Linhas de texto extraídas das páginas da fatura.
-    ///
-    /// - Returns: Período identificado com mês e ano ou `nil`
-    ///   quando nenhuma referência válida é encontrada.
+    /// - Parameter linhas: Linhas extraídas do PDF.
+    /// - Returns: Período identificado ou nil.
     static func identificar(
         _ linhas: [LinhaPagina]
     ) -> PeriodoFatura? {
 
-        let nomesMeses = [
-            "JANEIRO": 1,
-            "FEVEREIRO": 2,
-            "MARCO": 3,
-            "ABRIL": 4,
-            "MAIO": 5,
-            "JUNHO": 6,
-            "JULHO": 7,
-            "AGOSTO": 8,
-            "SETEMBRO": 9,
-            "OUTUBRO": 10,
-            "NOVEMBRO": 11,
-            "DEZEMBRO": 12
-        ]
-
-        let padraoNumerico =
-            #"(?:MES\s+DE\s+REFERENCIA|REFERENCIA|FATURA\s+(?:DE|DO\s+MES\s+DE))\s*:?\s*(0?[1-9]|1[0-2])\s*/\s*(20\d{2})"#
-
-        let padraoExtenso =
-            #"(?:MES\s+DE\s+REFERENCIA|REFERENCIA|FATURA\s+(?:DE|DO\s+MES\s+DE))\s*:?\s*([A-Z]+)\s*(?:DE|/|\s)\s*(20\d{2})"#
-
-        guard
-            let regexNumerico = try? NSRegularExpression(
-                pattern: padraoNumerico
-            ),
-            let regexExtenso = try? NSRegularExpression(
-                pattern: padraoExtenso
-            )
-        else {
-            return nil
+        let textos = linhas.map {
+            $0.texto.normalizado
+                .trimmingCharacters(in: .whitespacesAndNewlines)
         }
 
-        for linha in linhas {
+        // MARK: - 1. Cabeçalho explícito da fatura
 
-            let texto = linha.texto.normalizado
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+        // Exemplo Nubank: FATURA 16 NOV 2026
+        let padraoCabecalho = #"\bFATURA\s+\d{1,2}\s+([A-Z]+)\s+(20\d{2})\b"#
 
-            let intervalo = NSRange(
-                texto.startIndex..<texto.endIndex,
-                in: texto
-            )
+        for texto in textos {
 
-            if let resultado = regexNumerico.firstMatch(
-                in: texto,
-                range: intervalo
+            if let periodo = identificarPeriodoExtenso(
+                no: texto,
+                padrao: padraoCabecalho
+            ) {
+                return periodo
+            }
+        }
+
+        // MARK: - 2. Referência numérica
+
+        // Exemplos:
+        // REFERENCIA 11/2026
+        // MES DE REFERENCIA: 11/2026
+        let padraoNumerico = #"(?:MES\s+DE\s+REFERENCIA|REFERENCIA|FATURA\s+(?:DE|DO\s+MES\s+DE))\s*:?\s*(0?[1-9]|1[0-2])\s*/\s*(20\d{2})"#
+
+        for texto in textos {
+
+            guard !ehTextoHistorico(texto) else {
+                continue
+            }
+
+            guard let resultado = buscar(
+                padrao: padraoNumerico,
+                no: texto
             ),
             let mesTexto = capturar(1, resultado, texto),
             let anoTexto = capturar(2, resultado, texto),
             let mes = Int(mesTexto),
-            let ano = Int(anoTexto) {
-
-                return PeriodoFatura(
-                    mes: mes,
-                    ano: ano
-                )
+            let ano = Int(anoTexto) else {
+                continue
             }
 
-            if let resultado = regexExtenso.firstMatch(
-                in: texto,
-                range: intervalo
-            ),
-            let nomeMes = capturar(1, resultado, texto),
-            let anoTexto = capturar(2, resultado, texto),
-            let mes = nomesMeses[nomeMes],
-            let ano = Int(anoTexto) {
+            return PeriodoFatura(
+                mes: mes,
+                ano: ano
+            )
+        }
 
-                return PeriodoFatura(
-                    mes: mes,
-                    ano: ano
-                )
+        // MARK: - 3. Referência por extenso
+
+        // Exemplos:
+        // FATURA DE NOVEMBRO DE 2026
+        // REFERENCIA NOVEMBRO/2026
+        let padraoExtenso = #"(?:MES\s+DE\s+REFERENCIA|REFERENCIA|FATURA\s+(?:DE|DO\s+MES\s+DE))\s*:?\s*([A-Z]+)\s*(?:DE|/|\s)\s*(20\d{2})"#
+
+        for texto in textos {
+
+            guard !ehTextoHistorico(texto) else {
+                continue
+            }
+
+            if let periodo = identificarPeriodoExtenso(
+                no: texto,
+                padrao: padraoExtenso
+            ) {
+                return periodo
             }
         }
 
+        // Nenhuma referência confiável foi encontrada.
         return nil
     }
 
-    /// Extrai o conteúdo de um grupo específico de uma expressão regular.
-    ///
-    /// - Parameters:
-    ///   - grupo: Índice do grupo que será capturado.
-    ///   - resultado: Resultado da correspondência da expressão regular.
-    ///   - texto: Texto original utilizado na busca.
-    ///
-    /// - Returns: Texto correspondente ao grupo informado ou `nil`
-    ///   caso o intervalo não seja válido.
+    // MARK: - Identificação por nome do mês
+
+    private static func identificarPeriodoExtenso(
+        no texto: String,
+        padrao: String
+    ) -> PeriodoFatura? {
+
+        guard let resultado = buscar(
+            padrao: padrao,
+            no: texto
+        ),
+        let nomeMes = capturar(1, resultado, texto),
+        let anoTexto = capturar(2, resultado, texto),
+        let mes = nomesMeses[nomeMes],
+        let ano = Int(anoTexto) else {
+            return nil
+        }
+
+        return PeriodoFatura(
+            mes: mes,
+            ano: ano
+        )
+    }
+
+    // MARK: - Identificação de textos históricos
+
+    /// Evita utilizar declarações sobre pagamentos
+    /// de anos anteriores como referência da fatura atual.
+    private static func ehTextoHistorico(
+        _ texto: String
+    ) -> Bool {
+
+        let indicadores = [
+            "DEBITOS REFERENTES",
+            "FORAM DEVIDAMENTE QUITADOS",
+            "PAGAMENTOS REALIZADOS",
+            "COMPROVANTES DOS PAGAMENTOS",
+            "DECLARACAO SUBSTITUI"
+        ]
+
+        return indicadores.contains {
+            texto.contains($0)
+        }
+    }
+
+    // MARK: - Expressões regulares
+
+    private static func buscar(
+        padrao: String,
+        no texto: String
+    ) -> NSTextCheckingResult? {
+
+        guard let regex = try? NSRegularExpression(
+            pattern: padrao
+        ) else {
+            return nil
+        }
+
+        let intervalo = NSRange(
+            texto.startIndex..<texto.endIndex,
+            in: texto
+        )
+
+        return regex.firstMatch(
+            in: texto,
+            range: intervalo
+        )
+    }
+
+    /// Extrai o conteúdo de um grupo da expressão regular.
     private static func capturar(
         _ grupo: Int,
         _ resultado: NSTextCheckingResult,
