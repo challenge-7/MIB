@@ -22,19 +22,7 @@ struct CategoriaUnicaIA {
 
     /// Categoria financeira atribuída à despesa analisada.
     ///
-    /// O valor deve corresponder a uma das seguintes categorias:
-    ///
-    /// - Alimentação
-    /// - Transporte
-    /// - Moradia
-    /// - Saúde
-    /// - Lazer
-    /// - Assinaturas
-    /// - Compras
-    /// - Outros
-    ///
-    /// A restrição é definida pelo `@Guide(.anyOf)`,
-    /// utilizado na geração estruturada do Foundation Models.
+    /// O valor deve corresponder a uma das categorias definidas.
     @Guide(.anyOf([
         "Alimentação",
         "Transporte",
@@ -48,69 +36,93 @@ struct CategoriaUnicaIA {
     var categoria: String
 }
 
-/// Erros que podem ocorrer durante a interpretação das movimentações financeiras.
+/// Erros que podem ocorrer durante a interpretação
+/// das movimentações financeiras.
 ///
-/// O `ErroInterpretacao` implementa `LocalizedError` para fornecer
-/// mensagens descritivas sobre problemas encontrados durante
-/// a disponibilidade do modelo ou a interpretação das categorias.
+/// Implementa `LocalizedError` para apresentar mensagens
+/// específicas sobre a disponibilidade da Apple Intelligence
+/// e possíveis inconsistências na categorização.
 enum ErroInterpretacao: LocalizedError {
 
-    /// Indica que o Apple Intelligence não está disponível no dispositivo.
+    /// Apple Intelligence indisponível por motivo não especificado.
     case modeloIndisponivel
 
-    /// Indica uma situação de resposta inválida ou inconsistente.
+    /// Apple Intelligence desativada nas configurações.
+    case inteligenciaDesativada
+
+    /// Dispositivo incompatível com Apple Intelligence.
+    case dispositivoIncompativel
+
+    /// Modelo de linguagem ainda não preparado.
+    case modeloNaoPreparado
+
+    /// Resposta inválida ou inconsistente.
     case respostaInvalida
 
-    /// Retorna a descrição textual correspondente ao erro ocorrido.
-    ///
-    /// As mensagens são apresentadas conforme o caso identificado,
-    /// permitindo informar ao usuário a causa da falha.
-    ///
-    /// - Returns: Uma mensagem localizada em português descrevendo o erro.
+    /// Retorna uma mensagem específica para o usuário,
+    /// de acordo com o problema identificado.
     var errorDescription: String? {
 
         switch self {
 
         case .modeloIndisponivel:
-            return "A Apple Intelligence não está disponível neste dispositivo."
+            return """
+            A Apple Intelligence não está disponível no momento.
+
+            Verifique se o recurso está ativado em Ajustes > Apple Intelligence e Siri e se há atualizações do iOS disponíveis.
+            """
+
+        case .inteligenciaDesativada:
+            return """
+            A Apple Intelligence está desativada.
+
+            Acesse Ajustes > Apple Intelligence e Siri e ative o recurso para utilizar a análise automática das faturas.
+            """
+
+        case .dispositivoIncompativel:
+            return """
+            Este dispositivo não é compatível com a Apple Intelligence, necessária para gerar relatórios no MIB.
+
+            Para utilizar a análise automática, é necessário um iPhone compatível com Apple Intelligence.
+            """
+
+        case .modeloNaoPreparado:
+            return """
+            A Apple Intelligence ainda não está pronta para utilização.
+
+            Verifique se há atualizações do iOS disponíveis e mantenha o dispositivo conectado à internet e à energia para permitir o download dos modelos necessários.
+
+            Depois, tente novamente.
+            """
 
         case .respostaInvalida:
-            return "A Apple Intelligence retornou categorias inconsistentes."
+            return """
+            A Apple Intelligence retornou informações inconsistentes.
+
+            Tente gerar o relatório novamente.
+            """
         }
     }
 }
 
-/// Serviço responsável pela interpretação e categorização das despesas de uma fatura.
+/// Serviço responsável pela interpretação e categorização
+/// das despesas de uma fatura.
 ///
-/// O `InterpretadorFaturaService` utiliza o framework `FoundationModels`
-/// para classificar estabelecimentos comerciais em categorias financeiras.
+/// Utiliza o framework `FoundationModels` para classificar
+/// estabelecimentos comerciais em categorias financeiras.
 ///
-/// A classificação considera a descrição de cada lançamento e utiliza
-/// instruções específicas para identificar a atividade comercial
-/// do estabelecimento.
-///
-/// As categorias disponíveis são Alimentação, Transporte, Moradia,
-/// Saúde, Lazer, Assinaturas, Compras e Outros.
-///
-/// O serviço também implementa um mecanismo de cache para evitar
-/// classificações repetidas de descrições equivalentes, além de tratar
-/// bloqueios de segurança retornados pelo modelo.
+/// Também implementa um cache para evitar classificações
+/// repetidas de descrições equivalentes e realiza
+/// o tratamento de bloqueios de segurança do modelo.
 @MainActor
 struct InterpretadorFaturaService {
 
     /// Modelo de linguagem disponibilizado pelo Foundation Models.
-    ///
-    /// A propriedade utiliza a configuração padrão de
-    /// `SystemLanguageModel` para acessar o modelo disponível no dispositivo.
     private let modelo = SystemLanguageModel.default
 
-    /// Informa se o modelo de linguagem está disponível para utilização.
+    /// Informa se o modelo de linguagem está disponível.
     ///
-    /// A propriedade consulta a disponibilidade do modelo por meio
-    /// de `modelo.availability`.
-    ///
-    /// - Returns: `true` quando o modelo está disponível;
-    ///   caso contrário, retorna `false`.
+    /// - Returns: `true` quando o modelo está disponível.
     var disponivel: Bool {
 
         if case .available = modelo.availability {
@@ -120,60 +132,52 @@ struct InterpretadorFaturaService {
         return false
     }
 
-    /// Classifica uma lista de lançamentos financeiros em categorias de despesas.
+    /// Classifica uma lista de lançamentos financeiros
+    /// em categorias de despesas.
     ///
-    /// O método utiliza o Foundation Models para analisar as descrições
-    /// dos estabelecimentos e identificar suas respectivas categorias.
+    /// O processamento:
+    /// 1. Verifica a disponibilidade do modelo.
+    /// 2. Normaliza as descrições dos estabelecimentos.
+    /// 3. Reutiliza categorias de descrições equivalentes.
+    /// 4. Envia os estabelecimentos ao Foundation Models.
+    /// 5. Obtém respostas estruturadas com `CategoriaUnicaIA`.
+    /// 6. Trata bloqueios de segurança utilizando "Outros".
     ///
-    /// O processamento segue estas etapas:
+    /// - Parameter candidatos: Lançamentos para categorizar.
+    /// - Returns: Categorias na mesma ordem dos candidatos.
+    /// - Throws: Erros de disponibilidade ou geração.
     ///
-    /// 1. Verifica se o modelo de linguagem está disponível.
-    /// 2. Verifica se existem lançamentos para categorizar.
-    /// 3. Normaliza as descrições dos estabelecimentos para criar chaves
-    ///    de identificação utilizadas pelo cache.
-    /// 4. Reutiliza categorias já identificadas para descrições equivalentes.
-    /// 5. Cria uma sessão do `LanguageModelSession` para cada descrição
-    ///    ainda não classificada.
-    /// 6. Envia a descrição do estabelecimento e as instruções de classificação
-    ///    para o modelo.
-    /// 7. Obtém a categoria gerada por meio da estrutura `CategoriaUnicaIA`.
-    /// 8. Armazena o resultado no cache e adiciona a categoria à lista final.
-    ///
-    /// Caso ocorra um bloqueio de segurança (`guardrailViolation`),
-    /// o lançamento recebe a categoria `Outros`.
-    ///
-    /// Outros erros durante a geração são propagados para quem chamou o método.
-    ///
-    /// - Parameter candidatos: Lista de lançamentos financeiros que serão
-    ///   analisados e categorizados.
-    ///
-    /// - Returns: Uma lista de strings contendo as categorias identificadas,
-    ///   mantendo a mesma ordem dos lançamentos recebidos.
-    ///
-    /// - Throws:
-    ///   - `ErroInterpretacao.modeloIndisponivel` quando o modelo
-    ///     não está disponível no dispositivo.
-    ///   - Outros erros que possam ocorrer durante a geração da resposta
-    ///     pelo Foundation Models.
-    ///
-    /// - Important: A classificação considera exclusivamente a descrição
-    ///   do estabelecimento. O método não utiliza o valor financeiro
-    ///   da movimentação para determinar sua categoria.
-    ///
-    /// - Note: Descrições normalizadas equivalentes compartilham o mesmo
-    ///   resultado durante a execução do método, evitando classificações
-    ///   repetidas para estabelecimentos com descrições equivalentes.
+    /// - Important: A classificação utiliza a descrição
+    ///   do estabelecimento, sem considerar o valor financeiro.
     func categorizar(
         _ candidatos: [CandidatoLancamento]
     ) async throws -> [String] {
 
-        guard disponivel else {
+        // MARK: - Verificação de disponibilidade
+
+        switch modelo.availability {
+
+        case .available:
+            break
+
+        case .unavailable(.appleIntelligenceNotEnabled):
+            throw ErroInterpretacao.inteligenciaDesativada
+
+        case .unavailable(.deviceNotEligible):
+            throw ErroInterpretacao.dispositivoIncompativel
+
+        case .unavailable(.modelNotReady):
+            throw ErroInterpretacao.modeloNaoPreparado
+
+        @unknown default:
             throw ErroInterpretacao.modeloIndisponivel
         }
 
         guard !candidatos.isEmpty else {
             return []
         }
+
+        // MARK: - Instruções da Apple Intelligence
 
         let instrucoes = """
         Você categoriza despesas de cartão de crédito no Brasil.
@@ -220,7 +224,7 @@ struct InterpretadorFaturaService {
 
         Nomes pessoais, descrições desconhecidas ou
         estabelecimentos sem atividade comercial identificável.
-        
+
         REGRA PARA DESCRIÇÕES COM NOMES DE PESSOAS:
 
         Quando a descrição de uma transação aparentar ser apenas
@@ -237,6 +241,7 @@ struct InterpretadorFaturaService {
         - "MARIA OLIVEIRA" → Outros
 
         IMPORTANTE:
+
         Não aplique essa regra automaticamente a estabelecimentos
         que possuem nomes próprios.
 
@@ -247,7 +252,6 @@ struct InterpretadorFaturaService {
         Quando não houver informações suficientes para determinar
         a finalidade de uma transação, utilize "Outros" em vez
         de escolher uma categoria por suposição.
-
 
         REGRAS:
 
@@ -282,8 +286,9 @@ struct InterpretadorFaturaService {
         Não invente estabelecimentos desconhecidos.
         """
 
-        var categoriasPorDescricao: [String: String] = [:]
+        // MARK: - Cache de categorias
 
+        var categoriasPorDescricao: [String: String] = [:]
         var categorias: [String] = []
 
         for candidato in candidatos {
@@ -292,11 +297,14 @@ struct InterpretadorFaturaService {
                 .split(whereSeparator: \.isWhitespace)
                 .joined(separator: " ")
 
+            // Reutiliza uma categoria identificada anteriormente.
             if let categoria = categoriasPorDescricao[chave] {
 
                 categorias.append(categoria)
                 continue
             }
+
+            // MARK: - Sessão do Foundation Models
 
             let sessao = LanguageModelSession(
                 model: modelo,
@@ -309,7 +317,6 @@ struct InterpretadorFaturaService {
 
                 resposta = try await sessao.respond(
                     to: """
-
                     Classifique a despesa de cartão de crédito
                     de acordo com a atividade do estabelecimento.
 
@@ -339,6 +346,8 @@ struct InterpretadorFaturaService {
 
             } catch {
 
+                // MARK: - Tratamento de bloqueios de segurança
+
                 let bloqueioSeguranca: Bool
 
                 if #available(iOS 27.0, *) {
@@ -365,16 +374,18 @@ struct InterpretadorFaturaService {
                     throw error
                 }
 
+                // Utiliza Outros quando existe bloqueio de segurança.
                 categoriasPorDescricao[chave] = "Outros"
-
                 categorias.append("Outros")
+
                 continue
             }
+
+            // MARK: - Armazenamento da categoria
 
             let categoria = resposta.content.categoria
 
             categoriasPorDescricao[chave] = categoria
-
             categorias.append(categoria)
         }
 
