@@ -154,7 +154,11 @@ struct InterpretadorFaturaService {
     ) async throws -> [String] {
 
         // MARK: - Verificação de disponibilidade
-
+        
+        guard !candidatos.isEmpty else {
+            return []
+        }
+        
         switch modelo.availability {
 
         case .available:
@@ -173,9 +177,7 @@ struct InterpretadorFaturaService {
             throw ErroInterpretacao.modeloIndisponivel
         }
 
-        guard !candidatos.isEmpty else {
-            return []
-        }
+
 
         // MARK: - Instruções da Apple Intelligence
 
