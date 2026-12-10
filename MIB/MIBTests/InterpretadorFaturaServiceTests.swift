@@ -28,7 +28,11 @@ struct InterpretadorFaturaServiceTests {
     func mensagemModeloIndisponivel() {
         let erro = ErroInterpretacao.modeloIndisponivel
 
-        #expect(erro.errorDescription == "A Apple Intelligence não está disponível neste dispositivo.")
+        #expect(erro.errorDescription == """
+    A Apple Intelligence não está disponível no momento.
+
+    Verifique se o recurso está ativado em Ajustes > Apple Intelligence e Siri e se há atualizações do iOS disponíveis.
+    """)
     }
 
     /// O erro de resposta inválida informa que as categorias retornadas
@@ -37,7 +41,11 @@ struct InterpretadorFaturaServiceTests {
     func mensagemRespostaInvalida() {
         let erro = ErroInterpretacao.respostaInvalida
 
-        #expect(erro.errorDescription == "A Apple Intelligence retornou categorias inconsistentes.")
+        #expect(erro.errorDescription == """
+            A Apple Intelligence retornou informações inconsistentes.
+
+            Tente gerar o relatório novamente.
+            """)
     }
 
     // MARK: - categorizar
