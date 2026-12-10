@@ -58,18 +58,14 @@ struct InterpretadorFaturaServiceTests {
     ///
     /// O teste passa nos dois cenários, desde que o comportamento
     /// seja o esperado para o cenário em que está rodando.
-    @Test("categorizar: lista vazia respeita a disponibilidade do modelo")
+    /// Com lista vazia, retorna uma lista vazia sem depender
+    /// da disponibilidade do modelo.
+    @Test("categorizar: lista vazia retorna vazio")
     func categorizarListaVazia() async throws {
         let sut = InterpretadorFaturaService()
 
-        do {
-            let categorias = try await sut.categorizar([])
+        let categorias = try await sut.categorizar([])
 
-            #expect(sut.disponivel)
-            #expect(categorias.isEmpty)
-
-        } catch ErroInterpretacao.modeloIndisponivel {
-            #expect(!sut.disponivel)
-        }
+        #expect(categorias.isEmpty)
     }
 }
