@@ -107,12 +107,35 @@ enum ReconstrutorLinhas {
         let largura = fragmentos.map(\.caixa.maxX).max()!
             - fragmentos.map(\.caixa.minX).min()!
 
+        
+        // Verifica se o espaço entre as datas é significativo.
         guard maiorEspaco > largura * 0.20 else {
             return reconstruirColuna(
                 fragmentos,
                 pagina: pagina
             )
         }
+
+        // Confirma que existem grupos de datas suficientes
+        // nos dois lados da possível divisão de colunas.
+        let quantidadeEsquerda = posicoesDatas.filter {
+            $0 < inicioSegundaColuna
+        }.count
+
+        let quantidadeDireita = posicoesDatas.filter {
+            $0 >= inicioSegundaColuna
+        }.count
+
+        // Evita dividir a página por causa de datas
+        // isoladas presentes no cabeçalho da fatura.
+        guard quantidadeEsquerda >= 3,
+              quantidadeDireita >= 3 else {
+            return reconstruirColuna(
+                fragmentos,
+                pagina: pagina
+            )
+        }
+        
 
         let centro = inicioSegundaColuna - 5
 
