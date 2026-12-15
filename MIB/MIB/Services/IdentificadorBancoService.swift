@@ -140,9 +140,7 @@ struct IdentificadorBancoService {
     /// A análise prioriza a identificação de logomarcas e símbolos visuais,
     /// utilizando o nome escrito na imagem como confirmação.
     ///
-    /// - Parameter pdfURL: URL do arquivo PDF que contém a fatura
-    ///   a ser analisada.
-    ///
+    /// parameter description
     /// - Returns: Nome da instituição financeira identificada visualmente,
     ///   representado por uma `String`.
     ///

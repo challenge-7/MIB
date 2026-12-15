@@ -141,7 +141,7 @@ final class ImportacaoViewModel: ObservableObject {
                 Analisando \(indice + 1) de \(faturas.count):
                 \(fatura.nomeArquivo)
                 """
-
+                
                 // Verifica se o documento contém dados de uma fatura reconhecível.
                 guard !processamento.candidatosAtuais.isEmpty,
                       processamento.totalDeclarado != nil else {
