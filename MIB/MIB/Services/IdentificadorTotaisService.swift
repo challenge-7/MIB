@@ -122,16 +122,23 @@ enum IdentificadorTotais {
 
         let padraoAlternativo = #"^TOTAL\s+A\s+PAGAR\s+(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})*|\d+),\d{2})$"#
 
+        let padraoTotalGenerico =
+            #"^TOTAL\s+(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})*|\d+),\d{2})$"#
+        
         guard let regexPrincipal = try? NSRegularExpression(
             pattern: padraoPrincipal
         ),
         let regexAlternativo = try? NSRegularExpression(
             pattern: padraoAlternativo
-        ) else {
+        ),
+           let regexTotalGenerico = try? NSRegularExpression(
+               pattern: padraoTotalGenerico
+            ) else {
             return nil
         }
 
         var totalAlternativo: Decimal?
+        var totalGenerico: Decimal?
 
         for linha in linhas {
 
@@ -171,6 +178,23 @@ enum IdentificadorTotais {
                     valorTexto
                 )
             }
+            
+             // Identifica totais apresentados apenas como "TOTAL".
+             // Mantém prioridade menor que os padrões específicos.
+             if let resultado = regexTotalGenerico.firstMatch(
+                 in: texto,
+                 range: intervalo
+             ),
+             let valorTexto = UtilitarioValoresPDF.capturar(
+                 1,
+                 de: resultado,
+                 no: texto
+             ) {
+                 totalGenerico = UtilitarioValoresPDF.converterValor(
+                     valorTexto
+                 )
+             }
+
         }
 
         let padraoValorInicial = #"^R\$\s*((?:\d{1,3}(?:\.\d{3})*|\d+),\d{2})(?=\D|$)"#
@@ -216,6 +240,6 @@ enum IdentificadorTotais {
             }
         }
 
-        return totalAlternativo
+        return totalAlternativo ?? totalGenerico
     }
 }

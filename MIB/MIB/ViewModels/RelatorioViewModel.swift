@@ -116,6 +116,52 @@ final class RelatorioViewModel: ObservableObject {
             return lancamento.categoria
         }
     }
+    
+    // MARK: - Adicionado por CO-OP
+
+    /// Prepara os dados consolidados de compras por categoria para exibição em gráficos.
+    ///
+    /// Considera apenas lançamentos do tipo `"compra"` com valor positivo,
+    /// garantindo que estornos ou valores inválidos não distorçam as proporções.
+    ///
+    /// As categorias são retornadas em ordem decrescente de valor,
+    /// com desempate alfabético pelo nome da categoria.
+    ///
+    /// - Returns: Lista ordenada de `DadoGraficoCategoria` contendo valor em centavos,
+    ///   valor em reais, percentual em relação ao total de compras e ícone da categoria.
+    var distribuicaoPorCategoria: [DadoGraficoCategoria] {
+        let comprasValidas = compras.filter { $0.valorCentavos > 0 }
+
+        let grupos = Dictionary(grouping: comprasValidas) { $0.categoria }
+
+        let totaisPorCategoria: [(categoria: String, valorCentavos: Int)] = grupos.compactMap { categoria, itens in
+            let total = itens.reduce(0) { $0 + $1.valorCentavos }
+            guard total > 0 else { return nil }
+            return (categoria, total)
+        }
+
+        let totalGeralCentavos = totaisPorCategoria.reduce(0) { $0 + $1.valorCentavos }
+        guard totalGeralCentavos > 0 else { return [] }
+
+        return totaisPorCategoria
+            .map { item in
+                let percentual = (Double(item.valorCentavos) / Double(totalGeralCentavos)) * 100.0
+                return DadoGraficoCategoria(
+                    categoria: item.categoria,
+                    valorCentavos: item.valorCentavos,
+                    percentual: percentual,
+                    nomeIcone: IconeCategoria.nome(para: item.categoria)
+                )
+            }
+            .sorted {
+                if $0.valorCentavos != $1.valorCentavos {
+                    return $0.valorCentavos > $1.valorCentavos
+                }
+                return $0.categoria < $1.categoria
+            }
+    }
+    
+    // MARK: - Adicionado por CO-OP
 
     /// Calcula o valor total dos encargos em centavos.
     ///
@@ -380,3 +426,37 @@ struct AnoHistorico: Identifiable {
     /// Utiliza o ano de referência como identificador.
     var id: Int { ano }
 }
+
+// MARK: - Adicionado por CO-OP
+
+/// Representa um item consolidado de categoria para exibição em gráficos.
+///
+/// Armazena o nome da categoria, o valor total em centavos e em reais,
+/// o percentual correspondente em relação ao total considerado
+/// e o ícone associado à categoria.
+struct DadoGraficoCategoria: Identifiable, Equatable {
+
+    /// Nome da categoria financeira.
+    let categoria: String
+
+    /// Valor total da categoria em centavos.
+    let valorCentavos: Int
+
+    /// Percentual da categoria em relação ao total (de `0.0` a `100.0`).
+    let percentual: Double
+
+    /// Nome do SF Symbol correspondente à categoria.
+    let nomeIcone: String
+
+    /// Valor total da categoria convertido para reais (`Double`), pronto para o Swift Charts.
+    var valorReais: Double {
+        Double(valorCentavos) / 100.0
+    }
+
+    /// Identificador único do item no gráfico.
+    ///
+    /// Utiliza o nome da categoria como identificador.
+    var id: String { categoria }
+}
+
+// MARK: - Adicionado por CO-OP

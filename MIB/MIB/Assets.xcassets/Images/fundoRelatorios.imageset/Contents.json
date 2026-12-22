@@ -1,7 +1,7 @@
 {
   "images" : [
     {
-      "filename" : "backgroundRelatorios.png",
+      "filename" : "Tela de Relatórios.png",
       "idiom" : "universal",
       "scale" : "1x"
     },
@@ -12,7 +12,7 @@
           "value" : "dark"
         }
       ],
-      "filename" : "BackgroundRelatorios - Dark.png",
+      "filename" : "Tela de Relatórios - Modo Escuro.png",
       "idiom" : "universal",
       "scale" : "1x"
     },

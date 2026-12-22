@@ -23,6 +23,22 @@ struct RelatorioDespesasView: View {
 
     @State private var erroSalvamento: String?
     @State private var mostrarConfirmacaoExclusao = false
+    @State private var categoriaSelecionada: String?
+    
+    private var dadoSelecionado: DadoGraficoCategoria?{
+        relatorioViewModel.distribuicaoPorCategoria.first{
+            $0.categoria == categoriaSelecionada
+        }
+    }
+    
+    private var categoriasVisiveis: [String] {
+        let categorias = relatorioViewModel.comprasPorCategoria.keys.sorted()
+        
+        guard let categoriaSelecionada else{
+            return categorias
+        }
+        return categorias.filter { $0 == categoriaSelecionada }
+    }
     
     private var periodoFormatado: String {
 
@@ -89,6 +105,17 @@ struct RelatorioDespesasView: View {
                         )
                         .padding(.bottom, 24)
                         
+                        if !relatorioViewModel.distribuicaoPorCategoria.isEmpty{
+                            GraficoCategorias(
+                                dados: relatorioViewModel.distribuicaoPorCategoria,
+                                categoriaSelecionada: dadoSelecionado
+                            )
+                            .frame(height: 280)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 16)
+                            .padding(.bottom, 16)
+                        }
+                        
                         // MARK: - Despesas por categoria
                         
                         Text("Despesas por categoria")
@@ -98,10 +125,7 @@ struct RelatorioDespesasView: View {
                         
                         VStack(spacing: 20) {
                             
-                            ForEach(
-                                relatorioViewModel.comprasPorCategoria.keys.sorted(),
-                                id: \.self
-                            ) { categoria in
+                            ForEach(categoriasVisiveis, id: \.self) { categoria in
                                 
                                 let despesas =
                                 relatorioViewModel.comprasPorCategoria[categoria] ?? []
@@ -113,6 +137,10 @@ struct RelatorioDespesasView: View {
                                     }
 
                                     return total + lancamento.valorCentavos
+                                }
+                                
+                                let dadoCategoria = relatorioViewModel.distribuicaoPorCategoria.first {
+                                    $0.categoria == categoria
                                 }
                                 
                                 CardCategoriaRelatorio(
@@ -132,17 +160,26 @@ struct RelatorioDespesasView: View {
                                                     ?? viewModel.relatorioTemporario?.anoReferencia
                                             )
                                         )
+                                    },
+                                    percentual: dadoCategoria?.percentual,
+                                    expandido: categoriaSelecionada == categoria,
+                                    onSelecionar: {
+                                        withAnimation(.easeInOut(duration: 0.25)) {
+                                            categoriaSelecionada =
+                                                categoriaSelecionada == categoria ? nil : categoria
+                                        }
                                     }
-
-                                    )
+                                )
                             }
                             
                             // MARK: - Encargos financeiros
                             
-                            CardEncargosRelatorio(
-                                encargos: relatorioViewModel.encargos,
-                                totalCentavos: relatorioViewModel.totalEncargosCentavos
-                            )
+                            if categoriaSelecionada == nil {
+                                CardEncargosRelatorio(
+                                    encargos: relatorioViewModel.encargos,
+                                    totalCentavos: relatorioViewModel.totalEncargosCentavos
+                                )
+                            }
                         }
                     }
                     .padding(.horizontal, 20)

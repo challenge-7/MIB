@@ -98,7 +98,7 @@ enum SegmentadorLancamentos {
         _ linhas: [LinhaPagina]
     ) -> [CandidatoLancamento] {
 
-        let padrao = #"^(\d{2}/\d{2})(?:/\d{4})?\s+(.+?)\s+(-?(?:\d{1,3}(?:\.\d{3})*|\d+),\d{2})$"#
+        let padrao = #"^(\d{2}/\d{2})(?:/\d{4})?\s+(?!\d{2}/\d{2}(?:/\d{4})?\b)(.+?)\s+(?:R\$\s*)?(-?(?:\d{1,3}(?:\.\d{3})*|\d+),\d{2})$"#
 
         guard let regex = try? NSRegularExpression(
             pattern: padrao

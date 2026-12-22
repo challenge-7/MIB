@@ -23,8 +23,26 @@ struct CardCategoriaRelatorio: View {
     }
 
     let despesas: [Despesa]
+    
+    var percentual: Double? = nil
+    var expandido: Bool = false
+    var onSelecionar: () -> Void = {}
+    
+    private var percentualFormatado: String?{
+        guard let percentual else {
+            return nil
+        }
+        return "\(Int(percentual.rounded()))%"
+    }
 
-    @State private var expandido = false
+    private var titulo: String{
+        if expandido, let percentualFormatado {
+            return "\(categoria) (\(percentualFormatado))"
+        }
+
+        return categoria
+    }
+    //@State private var expandido = false
 
     var body: some View {
 
@@ -32,46 +50,54 @@ struct CardCategoriaRelatorio: View {
 
             // MARK: - Cabeçalho da categoria
 
-            Button {
-                withAnimation(.easeInOut(duration: 0.25)) {
-                    expandido.toggle()
-                }
-            } label: {
-
+//            Button {
+//                withAnimation(.easeInOut(duration: 0.25)) {
+//                    expandido.toggle()
+//                }
+//            } label: {
+            // tirei pq o "withAnimation ja esta na relatorioDepesasView"
+            
+            Rectangle()
+                .fill(IconeCategoria.cor(para: categoria))
+                .frame(height: 10)
+                
+            Button(action: onSelecionar) {
                 HStack(spacing: 16) {
 
                     Image(systemName: nomeIcone)
                         .font(.system(size: 30, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 48)
+                        .frame(width: 32)
 
-                    VStack(alignment: .leading, spacing: 8) {
-
-                        Text(categoria)
-                            .font(.codecBold(size: 16))
-                            .foregroundStyle(.white)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(titulo)
+                            .font(.body)
+                            .fontWeight(.bold)
+                            .foregroundStyle(.primary)
 
                         Text("Valor total: \(valorTotal)")
                             .font(.soraRegular(size: 12))
-                            .foregroundStyle(.neutro)
+                            .foregroundStyle(.primary)
                     }
 
                     Spacer(minLength: 8)
 
                     // Chevron personalizado
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .rotationEffect(
-                            .degrees(expandido ? 90 : 0)
-                        )
-                        .padding(.trailing, 8)
+//                    Image(systemName: "chevron.right")
+//                        .font(.system(size: 16, weight: .semibold))
+//                        .foregroundStyle(.white)
+//                        .rotationEffect(
+//                            .degrees(expandido ? 90 : 0)
+//                        )
+//                        .padding(.trailing, 8)
+                    if !expandido, let percentualFormatado {
+                        Text(percentualFormatado)
+                            .font(.body)
+                            .fontWeight(.bold)
+                    }
                 }
-                .padding(.leading, 16)
-                .padding(.trailing, 16)
-                .padding(.vertical, 16)
+                .foregroundStyle(.primary)
+                .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.categorias)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -79,13 +105,10 @@ struct CardCategoriaRelatorio: View {
                 "\(categoria), valor total: \(valorTotal)"
             )
             .accessibilityHint(
-                expandido ? "Recolher despesas" : "Expandir despesas"
+                expandido
+                    ? "Recolher despesas e mostrar todas as categorias"
+                    : "Selecionar categoria e expandir despesas"
             )
-            .accessibilityAddTraits(
-                expandido ? [] : []
-            )
-
-            // MARK: - Despesas da categoria
 
             if expandido {
 
@@ -102,7 +125,7 @@ struct CardCategoriaRelatorio: View {
 
                                 Text(despesa.valor)
                                     .font(.soraSemiBold(size: 24))
-                                    .foregroundStyle(.primaria)
+                                    .foregroundStyle(.primary)
 
                                 Spacer()
 
@@ -111,10 +134,11 @@ struct CardCategoriaRelatorio: View {
                                     .foregroundStyle(.black)
                                     .lineLimit(2)
                                     .minimumScaleFactor(0.8)
-                                    .frame(width: 120, height: 22)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
                                     .background(Color.cardBancos)
                                     .clipShape(
-                                        RoundedRectangle(cornerRadius: 8)
+                                        RoundedRectangle(cornerRadius: 6)
                                     )
                             }
 
@@ -138,17 +162,16 @@ struct CardCategoriaRelatorio: View {
                         }
                     }
                 }
-                .background(Color.cardRelatorios)
-                .shadow(
-                    color: .black.opacity(0.08),
-                    radius: 8,
-                    x: 0,
-                    y: 3
-                )
             }
         }
-        .background(Color.categorias)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .background(Color.cardRelatorios)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .shadow(
+            color: .black.opacity(0.08),
+            radius: 5,
+            x: 0,
+            y: 3
+        )
     }
 }
 

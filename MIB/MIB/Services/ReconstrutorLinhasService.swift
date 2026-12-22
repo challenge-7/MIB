@@ -113,6 +113,27 @@ enum ReconstrutorLinhas {
                 pagina: pagina
             )
         }
+        
+        // Confirma que existem grupos de datas suficientes
+        // nos dois lados da possível divisão de colunas.
+        let quantidadeEsquerda = posicoesDatas.filter {
+            $0 < inicioSegundaColuna
+        }.count
+
+        let quantidadeDireita = posicoesDatas.filter {
+            $0 >= inicioSegundaColuna
+        }.count
+
+        // Evita dividir a página por causa de datas
+        // isoladas presentes no cabeçalho da fatura.
+        guard quantidadeEsquerda >= 3,
+              quantidadeDireita >= 3 else {
+            return reconstruirColuna(
+                fragmentos,
+                pagina: pagina
+            )
+        }
+        
 
         let centro = inicioSegundaColuna - 5
 
